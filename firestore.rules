@@ -1,0 +1,116 @@
+rules_version = '2';
+
+// Studio OS security rules.
+//
+// workspaces/{ws}                 studio settings          read: members      write: owner/admin
+// workspaces/{ws}/roles/{uid}     who belongs, and as what  read: members      write: see below
+// workspaces/{ws}/members/{id}    people (incl. invited)    read: members      write: owner/admin, or the person for their own profile
+// workspaces/{ws}/<work>/{id}     projects, tasks, clients… read/write: members
+// workspaces/{ws}/<money>/{id}    invoices, payments…       read/write: owner/admin only
+// invites/{ws}_{email}            pending invitations       read: the invited (verified) email, owner/admin
+// portals/{sha256(token)}         client-safe portal view   get: anyone with the link; list: nobody
+// users/{uid}                     the studios a person belongs to (an index, not a permission)
+//
+// Nothing is ever hard-deleted from the app; records carry deletedAt.
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn() { return request.auth != null; }
+    function uid() { return request.auth.uid; }
+    function email() { return request.auth.token.email.lower(); }
+    function verified() { return request.auth.token.email_verified == true; }
+
+    function rolePath(ws) { return /databases/$(database)/documents/workspaces/$(ws)/roles/$(uid()); }
+    function wsPath(ws) { return /databases/$(database)/documents/workspaces/$(ws); }
+    function invitePath(ws) { return /databases/$(database)/documents/invites/$(ws + '_' + email()); }
+
+    // Current state (for reads and for checks on existing data).
+    function isMember(ws) { return signedIn() && exists(rolePath(ws)); }
+    function isManager(ws) { return isMember(ws) && get(rolePath(ws)).data.role in ['owner', 'admin']; }
+    function isOwner(ws) { return isMember(ws) && get(rolePath(ws)).data.role == 'owner'; }
+    // State after this write or batch, so a new studio can be set up in one batch.
+    function isManagerAfter(ws) { return signedIn() && existsAfter(rolePath(ws)) && getAfter(rolePath(ws)).data.role in ['owner', 'admin']; }
+    function isOwnerAfter(ws) { return signedIn() && existsAfter(rolePath(ws)) && getAfter(rolePath(ws)).data.role == 'owner'; }
+    function isMemberAfter(ws) { return signedIn() && existsAfter(rolePath(ws)); }
+
+    function changedOnly(keys) { return request.resource.data.diff(resource.data).affectedKeys().hasOnly(keys); }
+    function idMatches(id) { return request.resource.data.id == id; }
+
+    match /users/{userId} {
+      allow read, write: if signedIn() && uid() == userId;
+    }
+
+    match /workspaces/{ws} {
+      allow read: if isMember(ws);
+      allow create: if signedIn() && request.resource.data.createdBy == uid();
+      allow update: if isManager(ws) && request.resource.data.createdBy == resource.data.createdBy;
+      allow delete: if false;
+
+      match /roles/{userId} {
+        allow read: if isMember(ws) || (signedIn() && userId == uid());
+        allow create: if signedIn() && userId == uid() && request.resource.data.keys().hasOnly(['role', 'email', 'joinedAt']) && (
+          // The founding owner, in the same batch that creates the studio.
+          (request.resource.data.role == 'owner' && !exists(wsPath(ws)) && getAfter(wsPath(ws)).data.createdBy == uid())
+          // Someone accepting an invitation sent to their verified email, with the role they were invited as.
+          || (verified() && exists(invitePath(ws)) && get(invitePath(ws)).data.role == request.resource.data.role)
+        );
+        // Changing someone's role: owner/admin; only an owner can grant or change the owner role.
+        allow update: if isManager(ws) && changedOnly(['role'])
+          && request.resource.data.role in ['owner', 'admin', 'member']
+          && ((resource.data.role != 'owner' && request.resource.data.role != 'owner') || isOwner(ws));
+        // Removing someone (or leaving). Only an owner can remove an owner.
+        allow delete: if (isManager(ws) && (resource.data.role != 'owner' || isOwner(ws))) || (signedIn() && userId == uid() && resource.data.role != 'owner');
+      }
+
+      match /members/{id} {
+        allow read: if isMember(ws);
+        allow create: if idMatches(id) && isManagerAfter(ws) && (request.resource.data.role != 'owner' || isOwnerAfter(ws));
+        allow update: if idMatches(id) && (
+          // Owner/admin editing people. Only an owner touches an owner record.
+          (isManager(ws) && ((resource.data.role != 'owner' && request.resource.data.role != 'owner') || isOwner(ws)))
+          // Accepting an invitation: link my account to the record with my verified email.
+          || (signedIn() && verified() && resource.data.email.lower() == email() && resource.data.get('userId', null) == null
+              && changedOnly(['userId', 'status', 'updatedAt']) && request.resource.data.userId == uid()
+              && request.resource.data.status == 'Active' && isMemberAfter(ws))
+          // My own profile.
+          || (signedIn() && resource.data.get('userId', null) == uid() && changedOnly(['name', 'title', 'avatar', 'updatedAt']))
+        );
+        allow delete: if false;
+      }
+
+      // Day-to-day work: everyone in the studio.
+      match /{col}/{id} {
+        allow read: if col in ['clients', 'contacts', 'projects', 'milestones', 'tasks', 'checklist', 'templates', 'activity'] && isMember(ws);
+        allow create, update: if col in ['clients', 'contacts', 'projects', 'milestones', 'tasks', 'checklist', 'templates', 'activity'] && idMatches(id) && isMemberAfter(ws);
+        allow delete: if false;
+      }
+
+      // Money and client links: owners and admins only.
+      match /{money}/{id} {
+        allow read: if money in ['invoices', 'invoiceItems', 'payments', 'transactions', 'subscriptions', 'portalLinks'] && isManager(ws);
+        allow create, update: if money in ['invoices', 'invoiceItems', 'payments', 'transactions', 'subscriptions', 'portalLinks'] && idMatches(id) && isManagerAfter(ws);
+        allow delete: if false;
+      }
+    }
+
+    match /invites/{inviteId} {
+      allow read: if (signedIn() && verified() && resource.data.email == email()) || isManager(resource.data.workspaceId);
+      allow create, update: if isManagerAfter(request.resource.data.workspaceId)
+        && inviteId == request.resource.data.workspaceId + '_' + request.resource.data.email
+        && request.resource.data.email == request.resource.data.email.lower()
+        && request.resource.data.role in ['owner', 'admin', 'member']
+        && (request.resource.data.role != 'owner' || isOwnerAfter(request.resource.data.workspaceId))
+        && (resource == null || resource.data.workspaceId == request.resource.data.workspaceId);
+      allow delete: if isManager(resource.data.workspaceId) || (signedIn() && verified() && resource.data.email == email());
+    }
+
+    match /portals/{hash} {
+      allow get: if true;
+      allow list: if false;
+      allow create: if isManager(request.resource.data.workspaceId);
+      allow update: if isManager(resource.data.workspaceId) && request.resource.data.workspaceId == resource.data.workspaceId;
+      allow delete: if isManager(resource.data.workspaceId);
+    }
+  }
+}

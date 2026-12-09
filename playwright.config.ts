@@ -1,6 +1,6 @@
 import { defineConfig, devices } from '@playwright/test';
 
-// BASE_URL lets CI point at a deployed preview; otherwise it builds in local mode (no Supabase) and serves it.
+// BASE_URL lets CI point at a deployed preview; otherwise it builds in local mode (no Firebase) and serves it.
 const baseURL = process.env.BASE_URL ?? 'http://localhost:4173/';
 const executablePath = process.env.CHROME_PATH || undefined;
 

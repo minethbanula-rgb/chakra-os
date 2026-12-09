@@ -2,33 +2,19 @@ import * as React from 'react';
 import { AppMark } from '@/components/Brand';
 import { useParams } from 'react-router-dom';
 import { CheckCircle2, Circle, CircleDot, ExternalLink, Loader2 } from 'lucide-react';
-import { cloudConfigured, fetchPortal, type PortalData } from '@/data/cloud';
+import { cloudConfigured } from '@/data/cloudConfig';
+import type { PortalData } from '@/lib/portal';
 import { useStore } from '@/data/store';
-import { live, milestonesOf, tasksOf } from '@/lib/domain';
+import { live } from '@/lib/domain';
+import { buildPortal } from '@/lib/portal';
 import { formatDate } from '@/lib/dates';
 import { cx } from '@/components/ui';
 
-/** Builds the same client-safe view from local data (local mode / preview). */
+/** The same client-safe view from local data (local mode / preview). */
 function localPortal(token: string): PortalData | null {
   const s = useStore.getState();
   const link = live(s.tables.portalLinks).find((l) => l.token === token && l.enabled);
-  const client = link ? s.tables.clients[link.clientId] : null;
-  if (!link || !client || client.deletedAt) return null;
-  return {
-    studio: { name: s.workspace.name, logo: s.workspace.logo, email: s.workspace.email, website: s.workspace.website },
-    client: { name: client.name },
-    projects: live(s.tables.projects)
-      .filter((p) => p.clientId === client.id && ['Planning', 'In progress', 'Review', 'Delivered'].includes(p.stage))
-      .sort((a, b) => (a.dueOn ?? '9').localeCompare(b.dueOn ?? '9'))
-      .map((p) => {
-        const tasks = tasksOf(s.tables, p.id);
-        return {
-          name: p.name, stage: p.stage, onHold: p.onHold, startOn: p.startOn, dueOn: p.dueOn, driveUrl: p.driveUrl || null,
-          milestones: milestonesOf(s.tables, p.id).filter((m) => m.clientVisible).map((m) => ({ title: m.title, dueOn: m.dueOn, status: m.status })),
-          tasksDone: tasks.filter((t) => t.status === 'Done').length, tasksTotal: tasks.length,
-        };
-      }),
-  };
+  return link ? buildPortal(s.tables, s.workspace, link.clientId) : null;
 }
 
 const STAGE_COPY: Record<string, string> = { Planning: 'Planning', 'In progress': 'In progress', Review: 'In review with you', Delivered: 'Delivered' };
@@ -37,7 +23,7 @@ export function Portal() {
   const { token = '' } = useParams();
   const [data, setData] = React.useState<PortalData | null | undefined>(undefined);
   React.useEffect(() => {
-    if (cloudConfigured) fetchPortal(token).then(setData).catch(() => setData(null));
+    if (cloudConfigured) import('@/data/cloud').then((m) => m.fetchPortal(token)).then(setData).catch(() => setData(null));
     else setData(localPortal(token));
   }, [token]);
 

@@ -1,4 +1,4 @@
-// Every record type maps 1:1 to a Postgres table (see supabase/migrations).
+// Every record type is one Firestore collection under workspaces/{id} (see firestore.rules).
 export type ID = string;
 /** Calendar date in the studio's time zone, `YYYY-MM-DD`. */
 export type ISODate = string;

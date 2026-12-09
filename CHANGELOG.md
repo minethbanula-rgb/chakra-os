@@ -1,5 +1,13 @@
 # Changelog
 
+## 3.1.0 — 2026-12-10
+
+- **Cloud moves from Supabase to Firebase** (free Spark plan, never pauses): Firebase Auth with email + password and Google, Cloud Firestore with live updates and offline cache. Security is in `firestore.rules`, with emulator tests in `rules/` run by CI.
+- Invitations: owners/admins add people by email; the person joins by signing in with Google or a confirmed email/password account, and gets exactly the invited role.
+- Client portal pages are published as client-safe copies keyed by the link's fingerprint.
+- Firebase loads only in cloud builds; local builds stay light.
+- Removed: Supabase migrations, the scheduled email function and the digest/auto-reminder settings (they need a paid plan on Firebase).
+
 ## 3.0.0 — 2026-12-10
 
 - **Standalone product**: renamed to Studio OS with no studio-specific branding; default mark uses the studio's initial and brand colour; `VITE_APP_NAME` sets the product name per deployment.
