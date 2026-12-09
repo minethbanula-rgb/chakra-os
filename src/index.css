@@ -3,67 +3,81 @@
 
 @custom-variant dark (&:where(.dark, .dark *));
 
-/* Design tokens: one place, dark (default) + light.
-   Language: minimal. Near-black canvas, flat charcoal panels, hairline borders, neutral greys,
-   colour only where it carries meaning (overdue, paid, warnings). */
+/* Design tokens: light (default) + dark.
+   Language: soft and airy. Pale canvas, white widget cards with hairline borders and a whisper of shadow,
+   a near-black primary button, and one brand accent (set per studio) for highlights, charts and progress. */
 :root {
-  --c-bg: #f4f4f5;
+  --c-bg: #efeff1;
+  --c-sidebar: #fafafa;
   --c-panel: #ffffff;
   --c-elevated: #ffffff;
-  --c-subtle: #f4f4f5;
-  --c-hover: #f0f0f1;
-  --c-line: #e7e7ea;
-  --c-line-strong: #d4d4d8;
-  --c-ink: #0b0b0c;
-  --c-muted: #5f5f66;
-  --c-faint: #8e8e95;
-  --c-accent: #0b0b0c;
-  --c-accent-2: #0b0b0c;
+  --c-subtle: #f5f5f6;
+  --c-hover: #f1f1f3;
+  --c-line: #ececef;
+  --c-line-strong: #dedee3;
+  --c-ink: #17171a;
+  --c-muted: #66666e;
+  --c-faint: #9b9ba3;
+  --c-primary: #17171a;
+  --c-primary-ink: #ffffff;
+  --c-accent: #6366f1;
   --c-accent-ink: #ffffff;
-  --c-accent-soft: #efeff1;
-  --c-good: #1f8a5b;
-  --c-good-soft: #e5f4ec;
-  --c-warn: #a16207;
-  --c-warn-soft: #fbf2de;
-  --c-bad: #c2412d;
-  --c-bad-soft: #fce9e5;
+  --c-accent-soft: color-mix(in srgb, var(--c-accent) 12%, transparent);
+  --c-accent-2: color-mix(in srgb, var(--c-accent) 55%, #f472b6);
+  --c-good: #16a34a;
+  --c-good-soft: #e8f6ed;
+  --c-warn: #ea7a0c;
+  --c-warn-soft: #fdf1e3;
+  --c-bad: #e5383b;
+  --c-bad-soft: #fdeceb;
   --c-info: #2563eb;
   --c-info-soft: #e8effd;
-  --shadow-pop: 0 16px 40px -12px rgb(0 0 0 / 0.2), 0 0 0 1px rgb(0 0 0 / 0.04);
-  --shadow-card: none;
+  --shadow-pop: 0 18px 44px -14px rgb(17 17 26 / 0.22), 0 0 0 1px rgb(17 17 26 / 0.05);
+  --shadow-card: 0 1px 2px rgb(17 17 26 / 0.04), 0 2px 6px -2px rgb(17 17 26 / 0.04);
+  --shadow-frame: 0 1px 2px rgb(17 17 26 / 0.04), 0 12px 40px -18px rgb(17 17 26 / 0.18);
+  --r-lg: 8px;
+  --r-xl: 10px;
+  --r-2xl: 14px;
   color-scheme: light;
 }
+:root.radius-sharp { --r-lg: 4px; --r-xl: 5px; --r-2xl: 7px; }
+:root.radius-round { --r-lg: 11px; --r-xl: 14px; --r-2xl: 20px; }
 .dark {
-  --c-bg: #0a0a0b;
-  --c-panel: #131315;
-  --c-elevated: #1b1b1e;
-  --c-subtle: #18181b;
-  --c-hover: rgb(255 255 255 / 0.045);
-  --c-line: rgb(255 255 255 / 0.07);
-  --c-line-strong: rgb(255 255 255 / 0.12);
-  --c-ink: #ededef;
-  --c-muted: #a1a1a8;
-  --c-faint: #6c6c73;
-  --c-accent: #ededef;
-  --c-accent-2: #ededef;
-  --c-accent-ink: #0a0a0b;
-  --c-accent-soft: rgb(255 255 255 / 0.08);
+  --c-bg: #08080a;
+  --c-sidebar: #0f0f12;
+  --c-panel: #131316;
+  --c-elevated: #1a1a1e;
+  --c-subtle: #18181c;
+  --c-hover: rgb(255 255 255 / 0.05);
+  --c-line: rgb(255 255 255 / 0.075);
+  --c-line-strong: rgb(255 255 255 / 0.13);
+  --c-ink: #ededf0;
+  --c-muted: #a3a3ab;
+  --c-faint: #6e6e76;
+  --c-primary: #f1f1f3;
+  --c-primary-ink: #0b0b0d;
+  --c-accent-soft: color-mix(in srgb, var(--c-accent) 18%, transparent);
   --c-good: #4ade80;
-  --c-good-soft: rgb(74 222 128 / 0.10);
-  --c-warn: #fbbf24;
-  --c-warn-soft: rgb(251 191 36 / 0.10);
+  --c-good-soft: rgb(74 222 128 / 0.11);
+  --c-warn: #fb923c;
+  --c-warn-soft: rgb(251 146 60 / 0.12);
   --c-bad: #f87171;
-  --c-bad-soft: rgb(248 113 113 / 0.10);
+  --c-bad-soft: rgb(248 113 113 / 0.12);
   --c-info: #93c5fd;
-  --c-info-soft: rgb(147 197 253 / 0.10);
+  --c-info-soft: rgb(147 197 253 / 0.11);
   --shadow-pop: 0 24px 60px -12px rgb(0 0 0 / 0.75), 0 0 0 1px rgb(255 255 255 / 0.07);
-  --shadow-card: none;
+  --shadow-card: 0 1px 0 rgb(255 255 255 / 0.02) inset;
+  --shadow-frame: 0 0 0 1px rgb(255 255 255 / 0.04);
   color-scheme: dark;
 }
 
 @theme inline {
   --font-sans: 'Inter Variable', ui-sans-serif, system-ui, sans-serif;
+  --radius-lg: var(--r-lg);
+  --radius-xl: var(--r-xl);
+  --radius-2xl: var(--r-2xl);
   --color-bg: var(--c-bg);
+  --color-sidebar: var(--c-sidebar);
   --color-panel: var(--c-panel);
   --color-elevated: var(--c-elevated);
   --color-accent-2: var(--c-accent-2);
@@ -74,6 +88,8 @@
   --color-ink: var(--c-ink);
   --color-muted: var(--c-muted);
   --color-faint: var(--c-faint);
+  --color-primary: var(--c-primary);
+  --color-primary-ink: var(--c-primary-ink);
   --color-accent: var(--c-accent);
   --color-accent-ink: var(--c-accent-ink);
   --color-accent-soft: var(--c-accent-soft);
@@ -87,6 +103,7 @@
   --color-info-soft: var(--c-info-soft);
   --shadow-pop: var(--shadow-pop);
   --shadow-card: var(--shadow-card);
+  --shadow-frame: var(--shadow-frame);
 }
 
 html { -webkit-text-size-adjust: 100%; }
@@ -97,16 +114,20 @@ body {
   font-family: var(--font-sans);
   font-size: 14px;
   line-height: 1.5;
+}
+:root.density-compact body { font-size: 13px; }
+body {
   letter-spacing: -0.006em;
   font-feature-settings: 'cv11', 'ss01';
   -webkit-font-smoothing: antialiased;
 }
 h1, h2, h3 { letter-spacing: -0.02em; }
 
-/* Flat card. */
+/* Widget card: white, hairline border, soft shadow. */
 .glass {
-  background: var(--c-subtle);
+  background: var(--c-panel);
   border: 1px solid var(--c-line);
+  box-shadow: var(--shadow-card);
 }
 /* Icon holder: plain, muted. */
 .icon-tile {
@@ -117,11 +138,15 @@ h1, h2, h3 { letter-spacing: -0.02em; }
 }
 /* Primary action: solid, high contrast. */
 .btn-glow {
-  background: var(--c-accent);
-  color: var(--c-accent-ink);
+  background: var(--c-primary);
+  color: var(--c-primary-ink);
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.12), inset 0 1px 0 rgb(255 255 255 / 0.08);
 }
 .btn-glow:hover { opacity: 0.9; }
-.progress-glow { background: var(--c-accent); }
+.progress-glow { background: linear-gradient(90deg, var(--c-accent), var(--c-accent-2)); }
+/* Tree connector used for sub-lines (└ Project). */
+.tree-corner { display: inline-block; width: 9px; height: 8px; margin: 0 5px 3px 2px; border-left: 1.5px solid var(--c-line-strong); border-bottom: 1.5px solid var(--c-line-strong); border-bottom-left-radius: 4px; vertical-align: middle; }
+.scroll-thin { scrollbar-width: thin; scrollbar-color: var(--c-line-strong) transparent; }
 
 /* Print: only the invoice paper */
 @media print {
@@ -132,3 +157,14 @@ h1, h2, h3 { letter-spacing: -0.02em; }
   @page { margin: 16mm; }
 }
 .print-only { display: none; }
+
+.tabular { font-variant-numeric: tabular-nums; }
+@keyframes k-fade { from { opacity: 0; } }
+@keyframes k-pop { from { opacity: 0; transform: translateY(4px) scale(0.985); } }
+@keyframes k-up { from { opacity: 0; transform: translateY(12px); } }
+@keyframes k-slide { from { opacity: 0; transform: translateX(24px); } }
+.anim-fade { animation: k-fade 160ms ease-out; }
+.anim-pop { animation: k-pop 170ms cubic-bezier(0.2, 0.8, 0.2, 1); }
+.anim-up { animation: k-up 200ms cubic-bezier(0.2, 0.8, 0.2, 1); }
+@media (min-width: 768px) { .md\:anim-slide { animation: k-slide 200ms cubic-bezier(0.2, 0.8, 0.2, 1); } }
+@media (prefers-reduced-motion: reduce) { .anim-fade, .anim-pop, .anim-up, .md\:anim-slide { animation: none; } }

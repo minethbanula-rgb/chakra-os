@@ -47,7 +47,7 @@ function fromRow(col: CollectionName, row: Record<string, unknown>) {
   return rec as unknown as Collections[CollectionName];
 }
 
-const WS_FIELDS: (keyof Workspace)[] = ['name', 'ownerName', 'email', 'address', 'website', 'currency', 'cycleStartDay', 'taxDefault', 'invoicePrefix', 'monthlyTargetMinor', 'logo', 'digestTime', 'autoReminders', 'weekStartsOn', 'fxUsd', 'fxUpdatedAt', 'theme', 'onboarded'];
+const WS_FIELDS: (keyof Workspace)[] = ['name', 'ownerName', 'email', 'address', 'website', 'currency', 'cycleStartDay', 'taxDefault', 'invoicePrefix', 'monthlyTargetMinor', 'logo', 'digestTime', 'autoReminders', 'weekStartsOn', 'fxUsd', 'fxUpdatedAt', 'theme', 'onboarded', 'prefs'];
 function wsFromRow(row: Record<string, unknown>): Workspace {
   const ws: Record<string, unknown> = { id: row.id };
   for (const f of WS_FIELDS) ws[f] = row[toSnake(f)];
@@ -55,6 +55,7 @@ function wsFromRow(row: Record<string, unknown>): Workspace {
   ws.taxDefault = Number(row.tax_default ?? 0);
   ws.fxUsd = Number(row.fx_usd ?? 0);
   ws.monthlyTargetMinor = Number(row.monthly_target_minor ?? 0);
+  ws.prefs = (row.prefs as Workspace['prefs']) ?? {};
   return ws as unknown as Workspace;
 }
 function wsToRow(ws: Workspace) {

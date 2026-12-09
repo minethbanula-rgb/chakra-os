@@ -2,21 +2,22 @@ import * as React from 'react';
 import * as Dialog from '@radix-ui/react-dialog';
 import { X } from 'lucide-react';
 import { create } from 'zustand';
-import { undo } from '@/data/store';
+import { undo, useStore } from '@/data/store';
+import { labelFor, prefsOf } from '@/lib/prefs';
 
 export const cx = (...c: (string | false | null | undefined)[]) => c.filter(Boolean).join(' ');
 
 /* ---------- Buttons ---------- */
 
 type BtnVariant = 'primary' | 'secondary' | 'ghost' | 'danger';
-const btnBase = 'inline-flex items-center justify-center gap-2 rounded-xl font-medium transition-colors disabled:opacity-50 disabled:pointer-events-none select-none whitespace-nowrap';
+const btnBase = 'inline-flex items-center justify-center gap-1.5 rounded-lg font-medium transition-[background,opacity,transform,border-color] disabled:opacity-50 disabled:pointer-events-none select-none whitespace-nowrap focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-accent/20';
 const btnVariants: Record<BtnVariant, string> = {
   primary: 'btn-glow active:scale-[0.98]',
-  secondary: 'bg-elevated text-ink border border-line-strong shadow-[inset_0_1px_0_var(--glass-edge)] hover:bg-hover hover:border-line-strong',
-  ghost: 'text-ink hover:bg-hover',
-  danger: 'text-bad border border-line-strong bg-elevated hover:bg-bad-soft',
+  secondary: 'bg-panel text-ink border border-line shadow-card hover:bg-subtle hover:border-line-strong',
+  ghost: 'text-muted hover:bg-hover hover:text-ink',
+  danger: 'text-bad border border-line bg-panel hover:bg-bad-soft',
 };
-const btnSizes = { sm: 'h-8 px-3 text-[13px]', md: 'h-10 px-4 text-sm', icon: 'h-9 w-9' };
+const btnSizes = { sm: 'h-8 px-3 text-[13px]', md: 'h-9 px-3.5 text-[13.5px]', icon: 'h-8 w-8' };
 
 export interface ButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElement> {
   variant?: BtnVariant;
@@ -32,16 +33,16 @@ export function IconButton({ label, className, ...p }: ButtonProps & { label: st
 
 /* ---------- Form controls ---------- */
 
-const control = 'w-full min-w-0 rounded-xl border border-line-strong bg-transparent px-3 text-sm text-ink placeholder:text-faint focus:border-accent focus:outline-none focus:ring-4 focus:ring-accent/10 disabled:opacity-60';
+const control = 'w-full min-w-0 rounded-lg border border-line bg-panel px-3 text-[13.5px] text-ink shadow-card placeholder:text-faint focus:border-accent focus:outline-none focus:ring-4 focus:ring-accent/15 disabled:opacity-60';
 export const Input = React.forwardRef<HTMLInputElement, React.InputHTMLAttributes<HTMLInputElement>>(function Input({ className, ...p }, ref) {
-  return <input ref={ref} className={cx(control, 'h-10', className)} {...p} />;
+  return <input ref={ref} className={cx(control, 'h-9', className)} {...p} />;
 });
 export const Textarea = React.forwardRef<HTMLTextAreaElement, React.TextareaHTMLAttributes<HTMLTextAreaElement>>(function Textarea({ className, ...p }, ref) {
   return <textarea ref={ref} className={cx(control, 'min-h-24 py-2 resize-y', className)} {...p} />;
 });
 export function Select({ className, options, ...p }: React.SelectHTMLAttributes<HTMLSelectElement> & { options: (string | { value: string; label: string })[] }) {
   return (
-    <select className={cx(control, 'h-10 pr-8 appearance-none bg-[length:16px] bg-[right_10px_center] bg-no-repeat', className)}
+    <select className={cx(control, 'h-9 pr-8 appearance-none bg-[length:16px] bg-[right_10px_center] bg-no-repeat', className)}
       style={{ backgroundImage: "url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%238d9296' stroke-width='2'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E\")" }} {...p}>
       {options.map((o) => (typeof o === 'string' ? <option key={o} value={o}>{o}</option> : <option key={o.value} value={o.value}>{o.label}</option>))}
     </select>
@@ -52,8 +53,8 @@ export function Field({ label, hint, children, className }: { label: string; hin
   const id = React.useId();
   const child = React.isValidElement(children) ? React.cloneElement(children as React.ReactElement<{ id?: string }>, { id }) : children;
   return (
-    <div className={cx('grid gap-1.5', className)}>
-      <label htmlFor={id} className="text-[13px] font-medium text-muted">{label}</label>
+    <div className={cx('grid content-start gap-1.5', className)}>
+      <label htmlFor={id} className="text-[12.5px] font-medium text-muted">{label}</label>
       {child}
       {hint && <p className="text-xs text-faint">{hint}</p>}
     </div>
@@ -99,7 +100,12 @@ const STATUS_TONE: Record<string, Tone> = {
   Planned: 'neutral', Complete: 'good', Active: 'good', Paused: 'neutral', Former: 'neutral', Invited: 'info',
   High: 'bad', Medium: 'neutral', Low: 'info', 'On hold': 'warn',
 };
-export const StatusBadge = ({ status }: { status: string }) => <Badge tone={STATUS_TONE[status] ?? 'neutral'}>{status}</Badge>;
+/** A stage, status or priority, shown with the studio's own word for it. */
+export function StatusBadge({ status, kind }: { status: string; kind?: 'task' }) {
+  const prefs = prefsOf({ prefs: useStore((s) => s.workspace.prefs) });
+  const label = kind === 'task' ? prefs.statusLabels[status as keyof typeof prefs.statusLabels]?.trim() || status : labelFor(prefs, status);
+  return <Badge tone={STATUS_TONE[status] ?? 'neutral'}>{label}</Badge>;
+}
 
 const AVATAR_COLORS = ['#0e7490', '#4f46e5', '#0f766e', '#7c3aed', '#b45309', '#be185d'];
 export function Avatar({ name, src, size = 28, className }: { name: string; src?: string | null; size?: number; className?: string }) {
@@ -123,14 +129,14 @@ export function Progress({ value, className }: { value: number; className?: stri
 
 export function Segmented<T extends string>({ value, onChange, options, className, size = 'md' }: { value: T; onChange: (v: T) => void; options: (T | { value: T; label: React.ReactNode })[]; className?: string; size?: 'sm' | 'md' }) {
   return (
-    <div role="tablist" className={cx('inline-flex rounded-xl border border-line bg-subtle p-0.5', className)}>
+    <div role="tablist" className={cx('inline-flex rounded-lg bg-subtle p-[3px] ring-1 ring-inset ring-line', className)}>
       {options.map((o) => {
         const val = typeof o === 'string' ? o : o.value;
         const label = typeof o === 'string' ? o : o.label;
         const on = val === value;
         return (
           <button key={val} role="tab" aria-selected={on} type="button" onClick={() => onChange(val)}
-            className={cx('rounded-[10px] border px-3 font-medium transition-colors', size === 'sm' ? 'h-7 text-xs' : 'h-8 text-[13px]', on ? 'border-line-strong bg-elevated text-ink shadow-[inset_0_1px_0_var(--glass-edge)]' : 'border-transparent text-muted hover:text-ink')}>
+            className={cx('rounded-md px-2.5 font-medium transition-colors', size === 'sm' ? 'h-6 text-xs' : 'h-7 text-[13px]', on ? 'bg-panel text-ink shadow-[0_1px_2px_rgb(0_0_0/0.08),0_0_0_1px_var(--c-line)]' : 'text-muted hover:text-ink')}>
             {label}
           </button>
         );
@@ -143,10 +149,10 @@ export function Panel({ title, sub, icon, action, children, className, bodyClass
   return (
     <section className={cx('glass overflow-hidden rounded-2xl', className)}>
       {(title || action) && (
-        <header className="flex min-h-14 items-center justify-between gap-3 border-b border-line px-5 py-3">
-          <div className="flex min-w-0 items-center gap-2.5">
-            {icon && <span className="icon-tile [&_svg]:h-[17px] [&_svg]:w-[17px]">{icon}</span>}
-            <div className="min-w-0"><h2 className="truncate text-[15px] font-medium">{title}</h2>{sub && <p className="truncate text-xs text-muted">{sub}</p>}</div>
+        <header className="flex min-h-12 items-center justify-between gap-3 border-b border-line px-4 py-2.5">
+          <div className="flex min-w-0 items-center gap-2">
+            {icon && <span className="icon-tile [&_svg]:h-4 [&_svg]:w-4">{icon}</span>}
+            <div className="min-w-0"><h2 className="truncate text-[13.5px] font-medium">{title}</h2>{sub && <p className="truncate text-xs text-faint">{sub}</p>}</div>
           </div>
           {action}
         </header>
@@ -169,10 +175,10 @@ export function EmptyState({ icon, title, text, action, className }: { icon?: Re
 
 export function PageHeader({ title, sub, action }: { title: React.ReactNode; sub?: React.ReactNode; action?: React.ReactNode }) {
   return (
-    <div className="mb-5 flex flex-wrap items-end justify-between gap-3">
-      <div className="min-w-0">
-        <h1 className="text-[26px] font-medium leading-tight tracking-[-0.025em]">{title}</h1>
-        {sub && <div className="mt-1 text-[13px] text-muted">{sub}</div>}
+    <div className="mb-6 flex flex-wrap items-start justify-between gap-4">
+      <div className="min-w-0 max-w-xl">
+        <h1 className="text-[22px] font-semibold leading-tight tracking-[-0.022em]">{title}</h1>
+        {sub && <div className="mt-1.5 text-[13.5px] leading-relaxed text-muted">{sub}</div>}
       </div>
       {action && <div className="flex items-center gap-2">{action}</div>}
     </div>
@@ -208,7 +214,7 @@ export function Sheet({ open, onOpenChange, title, children, footer, wide }: { o
   return (
     <Dialog.Root open={open} onOpenChange={onOpenChange}>
       <Dialog.Portal>
-        <Dialog.Overlay className="anim-fade fixed inset-0 z-40 bg-black/50 backdrop-blur-[2px]" />
+        <Dialog.Overlay className="anim-fade fixed inset-0 z-40 bg-black/30 backdrop-blur-[2px]" />
         <Dialog.Content aria-describedby={undefined}
           className={cx('fixed z-50 flex flex-col bg-elevated shadow-pop focus:outline-none',
             'inset-x-0 bottom-0 max-h-[92dvh] rounded-t-2xl anim-up',
@@ -231,7 +237,7 @@ export function Modal({ open, onOpenChange, title, children, footer, className }
   return (
     <Dialog.Root open={open} onOpenChange={onOpenChange}>
       <Dialog.Portal>
-        <Dialog.Overlay className="anim-fade fixed inset-0 z-40 bg-black/50 backdrop-blur-[2px]" />
+        <Dialog.Overlay className="anim-fade fixed inset-0 z-40 bg-black/30 backdrop-blur-[2px]" />
         <Dialog.Content aria-describedby={undefined}
           className={cx('anim-pop fixed left-1/2 top-[12vh] z-50 w-[calc(100vw-24px)] max-w-lg -translate-x-1/2 rounded-2xl border border-line-strong bg-elevated shadow-pop focus:outline-none', className)}>
           <div className="flex items-center justify-between px-5 pt-4">

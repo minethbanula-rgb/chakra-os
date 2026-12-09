@@ -1,7 +1,12 @@
 import * as React from 'react';
 import { Link } from 'react-router-dom';
 import { AlertTriangle, CalendarCheck2, CalendarDays, CheckCircle2, CircleDollarSign, Flag, Inbox, Mail, PartyPopper, RefreshCw, Sparkles, Sun, Wallet } from 'lucide-react';
-import { useLive, useMeId, useRecord, useTables, useWorkspace, openQuickAdd } from '@/data/hooks';
+import { useLive, useMeId, useRecord, useTables, useWorkspace, openQuickAdd, usePrefs, useMoneyVisible } from '@/data/hooks';
+import { shelvedProjects } from '@/lib/shelf';
+import { isOpenProject } from '@/lib/domain';
+import { BigStat, WidgetCard } from '@/components/widgets';
+import { Hourglass } from 'lucide-react';
+import { stageLabel } from '@/lib/prefs';
 import { setMilestoneStatus } from '@/data/actions';
 import { cycleRange, formatDate, greeting, parseISODate, relativeDay, today, addDays, daysBetween } from '@/lib/dates';
 import { milestonesDue, moneyAlerts, todayBuckets, totalsIn, live, displayStatus } from '@/lib/domain';
@@ -24,8 +29,12 @@ export function Today() {
 
   const visible = scope === 'mine' && meId ? tasks.filter((t) => t.assigneeId === meId || !t.assigneeId) : tasks;
   const b = todayBuckets(visible, ws);
-  const alerts = moneyAlerts(tables, ws);
-  const ms = milestonesDue(tables);
+  const prefs = usePrefs();
+  const money = useMoneyVisible();
+  const alerts = money ? moneyAlerts(tables, ws).filter((a) => prefs.modules.subscriptions || a.tone !== 'info') : [];
+  const projects = useLive('projects');
+  const shelved = shelvedProjects(projects.filter(isOpenProject), prefs);
+  const ms = prefs.modules.milestones ? milestonesDue(tables) : [];
   const due = b.overdue.length + b.today.length;
   const overdueInvoices = alerts.filter((a) => a.tone === 'danger').length;
 
@@ -44,17 +53,16 @@ export function Today() {
         <div className="flex flex-wrap items-end justify-between gap-4">
           <div className="min-w-0">
             <p className="text-[13px] text-faint">{parseISODate(today()).toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' })}</p>
-            <h1 className="mt-1 text-[26px] font-medium leading-tight tracking-[-0.025em]">{greeting()}{firstName ? `, ${firstName}` : ''}</h1>
+            <h1 className="mt-1 text-[22px] font-semibold leading-tight tracking-[-0.022em]">{greeting()}{firstName ? `, ${firstName}` : ''}</h1>
+            <p className="mt-1.5 text-[13.5px] text-muted">{summary}</p>
           </div>
           {meId && <Segmented value={scope} onChange={setScope} options={[{ value: 'mine', label: 'My work' }, { value: 'all', label: 'Everyone' }]} />}
         </div>
-        <div className="glass mt-5 rounded-2xl">
-          <div className="flex items-center justify-between border-b border-line px-5 py-3.5"><span className="text-[15px] font-medium">Today at a glance</span><span className="text-[13px] text-faint">{summary}</span></div>
-          <div className="grid grid-cols-3 divide-x divide-line">
-            <HeroStat label="Overdue" value={b.overdue.length} tone={b.overdue.length ? 'bad' : undefined} />
-            <HeroStat label="Due today" value={b.today.length} />
-            <HeroStat label="This week" value={b.week.length} />
-          </div>
+        <div className="mt-5 grid grid-cols-2 gap-4 lg:grid-cols-4">
+          <WidgetCard icon={<AlertTriangle />} title="Overdue"><BigStat value={b.overdue.length} label={b.overdue.length ? 'need attention' : 'nothing late'} tone={b.overdue.length ? 'bad' : undefined} /></WidgetCard>
+          <WidgetCard icon={<Sun />} title="Due today"><BigStat value={b.today.length} label={b.today.length ? `${prefs.labels.tasks.toLowerCase()} for today` : 'a clear day'} /></WidgetCard>
+          <WidgetCard icon={<CalendarDays />} title="This week"><BigStat value={b.week.length} label="in the next 7 days" /></WidgetCard>
+          <Link to="/shelf" className="contents"><WidgetCard icon={<Hourglass />} title="On the shelf" className="transition-colors hover:border-line-strong"><BigStat value={shelved.filter((x) => x.state === 'over').length} label={shelved.length ? `past stage limit · ${shelved.filter((x) => x.state === 'warn').length} close` : `${prefs.labels.projects.toLowerCase()} moving well`} tone={shelved.some((x) => x.state === 'over') ? 'warn' : undefined} /></WidgetCard></Link>
         </div>
       </section>
 
@@ -81,11 +89,24 @@ export function Today() {
 
         <div className="grid gap-4">
           <RhythmCards />
-          <Panel icon={<Flag />} title="Milestones this week" sub="Client-facing checkpoints">
+          {shelved.length > 0 && (
+            <Panel icon={<Hourglass />} title="Sitting too long" sub="Past or close to their stage limit" action={<Link to="/shelf" className="text-[13px] text-accent hover:underline">All</Link>}>
+              <div className="divide-y divide-line">
+                {shelved.slice(0, 5).map(({ p, days, limit, state }) => (
+                  <Link key={p.id} to={`/work/p/${p.id}`} className="flex items-center gap-3 px-4 py-2.5 text-[13px] hover:bg-subtle">
+                    <span className={cx('h-2 w-2 shrink-0 rounded-full', state === 'over' ? 'bg-bad' : 'bg-warn')} />
+                    <span className="min-w-0 flex-1"><span className="block truncate">{p.name}</span><span className="block truncate text-xs text-faint">{stageLabel(prefs, p.stage)} for {days} days</span></span>
+                    <span className={cx('tabular shrink-0 text-xs font-medium', state === 'over' ? 'text-bad' : 'text-warn')}>{days}/{limit}d</span>
+                  </Link>
+                ))}
+              </div>
+            </Panel>
+          )}
+          {prefs.modules.milestones && <Panel icon={<Flag />} title="Milestones this week" sub="Client-facing checkpoints">
             {ms.length ? <div className="divide-y divide-line">{ms.map((m) => <MilestoneRow key={m.id} m={m} />)}</div>
               : <p className="px-4 py-5 text-[13px] text-muted">No client milestones due in the next 7 days.</p>}
-          </Panel>
-          <Panel icon={<Wallet />} title="Money" sub="This cycle at a glance" action={<Link to="/money" className="text-[13px] text-accent hover:underline">Open</Link>}>
+          </Panel>}
+          {money && <Panel icon={<Wallet />} title="Money" sub="This cycle at a glance" action={<Link to="/money" className="text-[13px] text-accent hover:underline">Open</Link>}>
             <CycleProgress />
             {alerts.length > 0 && (
               <div className="divide-y divide-line border-t border-line">
@@ -97,18 +118,9 @@ export function Today() {
                 ))}
               </div>
             )}
-          </Panel>
+          </Panel>}
         </div>
       </div>
-    </div>
-  );
-}
-
-function HeroStat({ label, value, tone }: { label: string; value: number; tone?: 'bad' }) {
-  return (
-    <div className="px-5 py-5">
-      <div className={cx('tabular text-[40px] font-medium leading-none tracking-[-0.04em] md:text-[48px]', tone === 'bad' && 'text-bad')}>{value}</div>
-      <div className="mt-2 text-[13px] text-muted">{label}</div>
     </div>
   );
 }
@@ -180,7 +192,8 @@ function RhythmCards() {
   const weekKey = `review-${addDays(t, -((dow + 2) % 7))}`;
   const closeKey = `close-${r.start}`;
   const showReview = (dow === 5 || dow === 6) && !dismissed.includes(weekKey);
-  const showClose = closeWindow && !dismissed.includes(closeKey) && live(tables.transactions).length > 0;
+  const money = useMoneyVisible();
+  const showClose = money && closeWindow && !dismissed.includes(closeKey) && live(tables.transactions).length > 0;
   if (!showReview && !showClose) return null;
 
   const tasks = live(tables.tasks);
@@ -197,7 +210,7 @@ function RhythmCards() {
           <ul className="grid gap-1 text-[13px]">
             <li>{doneThisWeek} task{doneThisWeek === 1 ? '' : 's'} completed this week</li>
             <li>{overdue ? <span className="text-bad">{overdue} overdue — reschedule or drop them</span> : 'Nothing overdue'}</li>
-            <li>{drafts ? `${drafts} draft invoice${drafts === 1 ? '' : 's'} waiting to be sent` : 'No draft invoices'}</li>
+            {money && <li>{drafts ? `${drafts} draft invoice${drafts === 1 ? '' : 's'} waiting to be sent` : 'No draft invoices'}</li>}
           </ul>
           <div className="mt-3 flex gap-2">
             <Link to="/work/tasks"><Button size="sm">Plan next week</Button></Link>

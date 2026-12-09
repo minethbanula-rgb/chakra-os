@@ -1,5 +1,5 @@
 import { create } from 'zustand';
-import type { Base, CollectionName, Collections, Draft, ID, Snapshot, Tables, Workspace } from './types';
+import type { Base, CollectionName, Collections, Draft, ID, Project, Snapshot, Tables, Workspace } from './types';
 import { COLLECTIONS } from './types';
 import type { Backend } from './backend';
 
@@ -15,7 +15,7 @@ export function defaultWorkspace(): Workspace {
   return {
     id: uid(), name: 'My Studio', ownerName: '', email: '', address: '', website: '', currency: 'USD',
     cycleStartDay: 1, taxDefault: 0, invoicePrefix: 'INV-', monthlyTargetMinor: 0, logo: null,
-    digestTime: '08:30', autoReminders: false, weekStartsOn: 1, fxUsd: 300, fxUpdatedAt: null, theme: 'dark', onboarded: false,
+    digestTime: '08:30', autoReminders: false, weekStartsOn: 1, fxUsd: 1, fxUpdatedAt: null, theme: 'light', onboarded: false, prefs: {},
   };
 }
 
@@ -127,9 +127,28 @@ export function batch<T>(label: string, fn: () => T): T {
 
 /* ---------- generic CRUD ---------- */
 
+/** Stage history and hold time are kept by the store, so every way of moving a project records them. */
+function trackProject(before: Project | null, after: Project, at: string): Project {
+  const out = { ...after };
+  if (!before) {
+    if (!out.stageLog?.length) out.stageLog = [{ stage: out.stage, at, by: get().meId }];
+    out.stageEnteredAt ??= out.stageLog.at(-1)!.at;
+    if (out.onHold) out.holdSince ??= at;
+    return out;
+  }
+  if (after.stage !== before.stage) {
+    const log = before.stageLog?.length ? before.stageLog : [{ stage: before.stage, at: before.stageEnteredAt ?? before.updatedAt ?? before.createdAt, by: null }];
+    out.stageLog = [...log, { stage: after.stage, at, by: get().meId }];
+    out.stageEnteredAt = at;
+  }
+  if (after.onHold !== before.onHold) out.holdSince = after.onHold ? at : null;
+  return out;
+}
+
 export function createRecord<K extends CollectionName>(col: K, draft: Draft<K>, label?: string): Collections[K] {
   const t = stamp();
-  const rec = { ...draft, id: draft.id ?? uid(), createdAt: t, updatedAt: t, deletedAt: null } as unknown as Collections[K];
+  let rec = { ...draft, id: draft.id ?? uid(), createdAt: t, updatedAt: t, deletedAt: null } as unknown as Collections[K];
+  if (col === 'projects') rec = trackProject(null, rec as Project, t) as Collections[K];
   record([{ col, before: null, after: rec }], label);
   return rec;
 }
@@ -139,7 +158,9 @@ export function updateRecord<K extends CollectionName>(col: K, id: ID, patch: Pa
   if (!before) return;
   const changed = Object.keys(patch).some((k) => (before as unknown as Record<string, unknown>)[k] !== (patch as Record<string, unknown>)[k]);
   if (!changed) return;
-  const after = { ...before, ...patch, updatedAt: stamp() } as Collections[K];
+  const t = stamp();
+  let after = { ...before, ...patch, updatedAt: t } as Collections[K];
+  if (col === 'projects') after = trackProject(before as Project, after as Project, t) as Collections[K];
   record([{ col, before, after }], label);
 }
 

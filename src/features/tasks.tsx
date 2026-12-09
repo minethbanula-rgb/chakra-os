@@ -2,7 +2,8 @@ import * as React from 'react';
 import { AlarmClock, Check, Repeat, Trash2, Plus, ListChecks, CalendarDays } from 'lucide-react';
 import type { Task, TaskStatus } from '@/data/types';
 import { PRIORITIES, RECURRENCES, TASK_STATUSES } from '@/data/types';
-import { useLive, useMemberName, useRecord, useTables, useUI, openTask, useMembers } from '@/data/hooks';
+import { useLive, useMemberName, useRecord, useTables, useUI, openTask, useMembers, usePrefs, useTaskNumbers } from '@/data/hooks';
+import { priorityLabel, statusLabel } from '@/lib/prefs';
 import { addChecklistItem, deleteTask, setTaskStatus, snoozeTask, toggleChecklist } from '@/data/actions';
 import { updateRecord, removeRecord } from '@/data/store';
 import { addDays, relativeDay, today, weekRange } from '@/lib/dates';
@@ -138,9 +139,11 @@ export function TaskPanel() {
   const open = !!task && !task.deletedAt;
   const set = (patch: Partial<Task>) => task && updateRecord('tasks', task.id, patch);
   const items = task ? checklistOf(tables, task.id) : [];
+  const prefs = usePrefs();
+  const nums = useTaskNumbers();
 
   return (
-    <Sheet open={open} onOpenChange={(o) => !o && openTask(null)} title={task ? 'Task' : ''}
+    <Sheet open={open} onOpenChange={(o) => !o && openTask(null)} title={task ? <span className="flex items-center gap-2">{prefs.labels.task}<span className="tabular text-[12.5px] font-normal text-faint">{prefs.taskKey}-{nums.get(task.id)}</span></span> : ''}
       footer={task && <>
         <Button variant="danger" size="sm" onClick={() => { deleteTask(task.id); openTask(null); toast('Task deleted', { undo: true }); }}><Trash2 size={14} />Delete</Button>
         {task.status === 'Done'
@@ -151,8 +154,8 @@ export function TaskPanel() {
         <div className="grid gap-4">
           <InlineInput aria-label="Title" value={task.title} onCommit={(v) => v.trim() && set({ title: v.trim() })} className="!h-11 !border-transparent !px-0 text-lg font-semibold hover:!border-line focus:!px-3" />
           <div className="grid grid-cols-2 gap-3">
-            <Field label="Status"><Select value={task.status} onChange={(e) => setTaskStatus(task.id, e.target.value as TaskStatus)} options={[...TASK_STATUSES]} /></Field>
-            <Field label="Priority"><Select value={task.priority} onChange={(e) => set({ priority: e.target.value as Task['priority'] })} options={[...PRIORITIES]} /></Field>
+            <Field label="Status"><Select value={task.status} onChange={(e) => setTaskStatus(task.id, e.target.value as TaskStatus)} options={TASK_STATUSES.map((s) => ({ value: s, label: statusLabel(prefs, s) }))} /></Field>
+            <Field label="Priority"><Select value={task.priority} onChange={(e) => set({ priority: e.target.value as Task['priority'] })} options={PRIORITIES.map((p) => ({ value: p, label: priorityLabel(prefs, p) }))} /></Field>
             <Field label="Due"><Input type="date" value={task.dueOn ?? ''} onChange={(e) => set({ dueOn: e.target.value || null })} /></Field>
             <Field label="Assignee"><Select value={task.assigneeId ?? ''} onChange={(e) => set({ assigneeId: e.target.value || null })} options={[{ value: '', label: 'Unassigned' }, ...members.map((m) => ({ value: m.id, label: m.name }))]} /></Field>
             <Field label="Project" className="col-span-2"><Select value={task.projectId ?? ''} onChange={(e) => set({ projectId: e.target.value || null })} options={[{ value: '', label: 'No project' }, ...projects.filter((p) => p.stage !== 'Archived' || p.id === task.projectId).map((p) => ({ value: p.id, label: p.name }))]} /></Field>
