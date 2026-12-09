@@ -63,13 +63,14 @@ export function sampleSnapshot(): Snapshot {
   const t = emptyTables();
   const ts = new Date().toISOString();
   const d = (n: number) => addDays(today(), n);
-  const put = <K extends CollectionName>(col: K, rec: Omit<Collections[K], 'id' | 'createdAt' | 'updatedAt' | 'deletedAt'>): Collections[K] => {
-    const full = { ...rec, id: uid(), createdAt: ts, updatedAt: ts, deletedAt: null } as unknown as Collections[K];
+  const ago = (days: number) => new Date(Date.now() - days * 864e5).toISOString();
+  const put = <K extends CollectionName>(col: K, rec: Omit<Collections[K], 'id' | 'createdAt' | 'updatedAt' | 'deletedAt'>, createdAt = ts): Collections[K] => {
+    const full = { ...rec, id: uid(), createdAt, updatedAt: createdAt, deletedAt: null } as unknown as Collections[K];
     (t[col] as Record<ID, Collections[K]>)[full.id] = full;
     return full;
   };
 
-  const me = put('members', { name: 'Mineth Banula', email: 'mineth@example.com', role: 'owner', title: 'Founder', avatar: null, status: 'Active' });
+  const me = put('members', { name: 'Alex Morgan', email: 'alex@example.com', role: 'owner', title: 'Founder', avatar: null, status: 'Active' });
   const kw = put('members', { name: 'Kaweesha Perera', email: 'kaweesha@example.com', role: 'admin', title: 'Studio manager', avatar: null, status: 'Active' });
   const ruv = put('members', { name: 'Ruvini Silva', email: 'ruvini@example.com', role: 'member', title: 'Designer', avatar: null, status: 'Active' });
 
@@ -88,14 +89,23 @@ export function sampleSnapshot(): Snapshot {
 
   for (const tpl of templateDrafts()) put('templates', tpl);
 
-  const mk = (name: string, clientId: ID, stage: Collections['projects']['stage'], start: number, due: number, budget: number, onHold = false) =>
-    put('projects', { clientId, name, stage, onHold, startOn: d(start), dueOn: d(due), budgetMinor: budget * 100, description: '', driveUrl: 'https://drive.google.com/', ownerId: me.id });
-  const pNova = mk('Nova brand identity', nova.id, 'In progress', -24, 21, 9000);
-  const pLumi = mk('Lumi website', lumi.id, 'Review', -40, 8, 6000);
-  const pArco = mk('Arco mobile app', arco.id, 'In progress', -10, 45, 11000);
-  const pVelora = mk('Velora festive campaign', velora.id, 'Planning', 2, 24, 4500);
-  const pTerra = mk('Terra dashboard', terra.id, 'In progress', -30, 12, 8500, true);
-  mk('Sora brand system', nova.id, 'Delivered', -90, -12, 7000);
+  type Stage = Collections['projects']['stage'];
+  /** history: [stage, days ago entered], oldest first; the last entry is the current stage. */
+  const mk = (name: string, clientId: ID, history: [Stage, number][], start: number, due: number, budget: number, hold?: number) => {
+    const log = history.map(([stage, daysAgo]) => ({ stage, at: ago(daysAgo), by: me.id }));
+    const last = log.at(-1)!;
+    return put('projects', {
+      clientId, name, stage: last.stage, onHold: hold !== undefined, startOn: d(start), dueOn: d(due), budgetMinor: budget * 100, description: '',
+      driveUrl: 'https://drive.google.com/', ownerId: me.id, stageLog: log, stageEnteredAt: last.at, holdSince: hold !== undefined ? ago(hold) : null,
+    }, log[0].at);
+  };
+  const pNova = mk('Nova brand identity', nova.id, [['Lead', 40], ['Planning', 31], ['In progress', 24]], -24, 21, 9000);
+  const pLumi = mk('Lumi website', lumi.id, [['Lead', 55], ['Planning', 48], ['In progress', 40], ['Review', 9]], -40, 8, 6000);
+  const pArco = mk('Arco mobile app', arco.id, [['Planning', 16], ['In progress', 10]], -10, 45, 11000);
+  const pVelora = mk('Velora festive campaign', velora.id, [['Lead', 20], ['Planning', 12]], 2, 24, 4500);
+  const pTerra = mk('Terra dashboard', terra.id, [['Planning', 42], ['In progress', 30]], -30, 12, 8500, 14);
+  mk('Sora brand system', nova.id, [['Lead', 120], ['Planning', 108], ['In progress', 98], ['Review', 22], ['Delivered', 12]], -90, -12, 7000);
+  mk('Halo podcast branding', velora.id, [['Lead', 6]], 10, 50, 3200);
 
   const ms = (projectId: ID, items: [string, number, 'Planned' | 'In progress' | 'Complete'][]) =>
     items.forEach(([title, due, status], i) => put('milestones', { projectId, title, dueOn: d(due), status, clientVisible: true, position: i, completedAt: status === 'Complete' ? ts : null }));
@@ -105,7 +115,8 @@ export function sampleSnapshot(): Snapshot {
 
   let pos = 0;
   const task = (title: string, projectId: ID | null, status: Collections['tasks']['status'], priority: Collections['tasks']['priority'], due: number | null, assigneeId: ID, checklist: [string, boolean][] = []) => {
-    const x = put('tasks', { projectId, title, notes: '', status, priority, dueOn: due === null ? null : d(due), assigneeId, position: pos++, recurrence: 'none', completedAt: status === 'Done' ? ts : null });
+    const created = 4 + ((pos * 7) % 17);
+    const x = put('tasks', { projectId, title, notes: '', status, priority, dueOn: due === null ? null : d(due), assigneeId, position: pos++, recurrence: 'none', completedAt: status === 'Done' ? ago(Math.max(0, created - 3)) : null }, ago(created));
     checklist.forEach(([text, done], i) => put('checklist', { taskId: x.id, text, done, position: i }));
     return x;
   };
@@ -158,7 +169,7 @@ export function sampleSnapshot(): Snapshot {
   return {
     schema: 2,
     workspace: {
-      ...defaultWorkspace(), name: 'Chakra Sample Studio', ownerName: me.name, email: 'hello@example.com', address: 'Colombo, Sri Lanka',
+      ...defaultWorkspace(), name: 'Northlight Studio', ownerName: me.name, email: 'hello@example.com', address: 'Colombo, Sri Lanka',
       website: 'example.com', currency: 'USD', monthlyTargetMinor: 1200000, onboarded: true,
     },
     tables: t,

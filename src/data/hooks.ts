@@ -2,6 +2,7 @@ import { useMemo } from 'react';
 import { create } from 'zustand';
 import { useStore } from './store';
 import { live } from '@/lib/domain';
+import { prefsOf } from '@/lib/prefs';
 import type { CollectionName, Collections, ID } from './types';
 
 export const useTables = () => useStore((s) => s.tables);
@@ -43,4 +44,25 @@ export function useCanSeeMoney() {
   const cloud = useStore((s) => s.backend?.kind === 'cloud');
   const role = useStore((s) => (s.meId ? s.tables.members[s.meId]?.role : undefined));
   return !cloud || role === 'owner' || role === 'admin';
+}
+
+/** The studio's customization merged with defaults. */
+export function usePrefs() {
+  const prefs = useStore((s) => s.workspace.prefs);
+  return useMemo(() => prefsOf({ prefs }), [prefs]);
+}
+
+/** Sequential task numbers (TSK-1, TSK-2…) in creation order. Deleted tasks keep their number. */
+export function useTaskNumbers() {
+  const tasks = useStore((s) => s.tables.tasks);
+  return useMemo(() => {
+    const m = new Map<ID, number>();
+    Object.values(tasks).sort((a, b) => a.createdAt.localeCompare(b.createdAt) || a.id.localeCompare(b.id)).forEach((t, i) => m.set(t.id, i + 1));
+    return m;
+  }, [tasks]);
+}
+
+/** Money pages are shown when the module is on and the person may see money. */
+export function useMoneyVisible() {
+  return useCanSeeMoney() && usePrefs().modules.money;
 }

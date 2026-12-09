@@ -1,8 +1,29 @@
-# Chakra Studio OS v2
+# Studio OS v3
 
 Live app: https://minethbanula-rgb.github.io/chakra-os/
 
-The daily cockpit for a small creative studio: **Today** tells each person what to do, **Work** holds projects and tasks, **Clients** keeps relationships and a private progress portal, **Money** turns invoices into recorded income, and **Settings** holds the team, templates and data.
+Studio management software for small creative studios, built to be used by any studio, not one in particular. **Today** tells each person what to do, **Projects** and **Tasks** hold the work (board, spreadsheet, calendar and timeline views), **Shelf time** shows how long each project has been sitting in its stage, **Clients** keeps relationships and a private progress portal, **Money** turns invoices into recorded income, and **Settings → Customize** makes it the studio's own.
+
+## Shelf time
+
+Every project records when it entered each stage (`stage_log`, `stage_entered_at`) and when it went on hold (`hold_since`). The store adds these on every stage change, so drag-and-drop, the stage menu, imports and undo all keep the history right.
+
+- Each open stage has a limit in days (Settings → Customize → Stages and shelf time). Projects turn amber at 75% of the limit and red once past it.
+- Cards, the spreadsheet and the timeline show time in stage; the project page shows the limit, idle days, where the time went and the full history.
+- **Metrics → Shelf time** lists open projects by time in stage or idle time, average days per stage against the limits, lead time to delivery and what needs a push. Today shows the projects sitting too long.
+- Projects created before v3 start their history at their last edit (migration 7 backfills the same in the cloud).
+
+## Customization (white-label)
+
+Settings → Customize, saved per studio in `workspaces.prefs`:
+
+- **Brand**: app name, sidebar subtitle, brand colour (presets or any hex), light/dark/system, corner style, density, week start. The studio name and logo are on the Studio tab.
+- **Words**: what the studio calls projects, clients and tasks (presets: Studio, Agency, Freelance, Production).
+- **Stages**: rename any stage, hide Lead or Review, and set each stage's shelf limit.
+- **Tasks**: rename statuses and priorities; task ID prefix (`TSK-12`).
+- **Modules**: switch Money, Subscriptions, Client portal, Templates and Milestones on or off. Nothing is deleted.
+
+A deployment can set its own product name at build time with `VITE_APP_NAME`.
 
 It runs in two modes from the same build:
 
@@ -72,7 +93,7 @@ Rules the code follows:
 
 ## Cloud setup (team use)
 
-**Current production project:** Supabase `chakra-os-v2` (ref `bihpfoptgtduwguacqqq`, Mumbai). Migrations 1, 3, 4 and 5 are applied; the client config is in `.env.production`. `npm run build` builds for it; `npm run build:offline` builds local mode (used by the browser tests).
+**Current production project:** Supabase `chakra-os-v2` (ref `bihpfoptgtduwguacqqq`, Mumbai). Migrations 1, 3, 4 and 5 are applied (apply 6 and 7 before deploying v3); the client config is in `.env.production`. `npm run build` builds for it; `npm run build:offline` builds local mode (used by the browser tests).
 
 Remaining dashboard steps for this project (Authentication section):
 - **URL Configuration** → Site URL `https://minethbanula-rgb.github.io/chakra-os/`; Redirect URLs add `https://minethbanula-rgb.github.io/chakra-os/**` and `http://localhost:5173/**`.
@@ -120,7 +141,8 @@ v2 is served at the same address as v1, so when someone opens it in a browser th
 
 Retired meeting records from v1 are not imported; they stay in your v1 backup file. v1's annual revenue target becomes a monthly target (÷ 12).
 
-## Not included yet
+## Not included (by design)
 
-- "Send" downloads the invoice PDF and opens your mail app with the email pre-written; sending straight from the app is a later step.
-- Time tracking, calendar and Drive sync, multiple studios per login (the schema is already workspace-scoped).
+- Online payment links: "Send" downloads the invoice PDF and opens your mail app with the email pre-written.
+- Meeting or calendar sync.
+- Not yet: time tracking, multiple studios per login (the schema is already workspace-scoped).

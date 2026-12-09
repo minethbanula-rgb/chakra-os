@@ -3,7 +3,9 @@ import { Link, useNavigate, useParams } from 'react-router-dom';
 import { ArrowLeft, ExternalLink, FileText, Flag, LayoutGrid, List, ListTodo, Mail, Plus, Receipt, SlidersHorizontal, Trash2 } from 'lucide-react';
 import type { MilestoneStatus, Stage } from '@/data/types';
 import { MILESTONE_STATUSES, STAGES } from '@/data/types';
-import { useLive, useMembers, useRecord, useTables, useWorkspace, openQuickAdd } from '@/data/hooks';
+import { useLive, useMembers, useRecord, useTables, useWorkspace, openQuickAdd, usePrefs, useMoneyVisible } from '@/data/hooks';
+import { ProjectShelf } from './ProjectShelf';
+import { stageLabel } from '@/lib/prefs';
 import { addMilestone, createInvoice, deleteProject, setMilestoneStatus } from '@/data/actions';
 import { removeRecord, updateRecord } from '@/data/store';
 import { formatDate, relativeDay, today } from '@/lib/dates';
@@ -28,6 +30,8 @@ export function ProjectPage() {
   const [tab, setTab] = React.useState<Tab>('overview');
   const [taskView, setTaskView] = React.useState<'list' | 'board'>('list');
   const [showDone, setShowDone] = React.useState(false);
+  const prefs = usePrefs();
+  const money = useMoneyVisible();
 
   if (!p || p.deletedAt) return <EmptyState title="Project not found" action={<Link to="/work"><Button>Back to projects</Button></Link>} />;
   const set = (patch: Partial<typeof p>) => updateRecord('projects', p.id, patch);
@@ -44,10 +48,10 @@ export function ProjectPage() {
 
   return (
     <div>
-      <Link to="/work" className="mb-3 inline-flex items-center gap-1 text-[13px] text-muted hover:text-ink"><ArrowLeft size={14} />Projects</Link>
+      <Link to="/work" className="mb-3 inline-flex items-center gap-1 text-[13px] text-muted hover:text-ink md:hidden"><ArrowLeft size={14} />{prefs.labels.projects}</Link>
       <div className="mb-5 flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0 flex-1">
-          <InlineInput aria-label="Project name" value={p.name} onCommit={(v) => v.trim() && set({ name: v.trim() })} className="!h-auto !border-transparent !bg-transparent !px-0 !py-0 text-[26px] font-semibold tracking-tight hover:!border-line focus:!px-2" />
+          <InlineInput aria-label="Project name" value={p.name} onCommit={(v) => v.trim() && set({ name: v.trim() })} className="!h-auto !border-transparent !bg-transparent !px-0 !py-0 text-[22px] font-semibold tracking-tight !shadow-none hover:!border-line focus:!px-2" />
           <div className="mt-1 flex flex-wrap items-center gap-2 text-[13px] text-muted">
             {client ? <Link to={`/clients/${client.id}`} className="hover:text-ink hover:underline">{client.name}</Link> : <span>No client</span>}
             {p.dueOn && <span>· Due {formatDate(p.dueOn)}</span>}
@@ -55,14 +59,15 @@ export function ProjectPage() {
           </div>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <Select aria-label="Stage" value={p.stage} onChange={(e) => { set({ stage: e.target.value as Stage }); toast(`Moved to ${e.target.value}`, { undo: true }); }} options={[...STAGES]} className="!w-40" />
+          <Select aria-label="Stage" value={p.stage} onChange={(e) => { updateRecord('projects', p.id, { stage: e.target.value as Stage }, `Move to ${stageLabel(prefs, e.target.value as Stage)}`); toast(`Moved to ${stageLabel(prefs, e.target.value as Stage)}`, { undo: true }); }} options={STAGES.filter((s) => s === p.stage || !prefs.hiddenStages.includes(s)).map((s) => ({ value: s, label: stageLabel(prefs, s) }))} className="!w-40" />
           <Button onClick={() => openQuickAdd({ projectId: p.id })}><Plus size={15} />Task</Button>
         </div>
       </div>
 
       <Segmented className="mb-5" value={tab} onChange={setTab} options={[
-        { value: 'overview', label: 'Overview' }, { value: 'tasks', label: `Tasks ${openTasks.length}` }, { value: 'milestones', label: `Milestones ${ms.length}` },
-        { value: 'invoices', label: `Invoices ${invoices.length}` }, { value: 'activity', label: 'Activity' },
+        { value: 'overview', label: 'Overview' }, { value: 'tasks', label: `${prefs.labels.tasks} ${openTasks.length}` },
+        ...(prefs.modules.milestones ? [{ value: 'milestones' as Tab, label: `Milestones ${ms.length}` }] : []),
+        ...(money ? [{ value: 'invoices' as Tab, label: `Invoices ${invoices.length}` }] : []), { value: 'activity', label: 'Activity' },
       ]} />
 
       {tab === 'overview' && (
@@ -72,11 +77,14 @@ export function ProjectPage() {
               <div className="grid grid-cols-2 divide-x divide-line sm:grid-cols-4">
                 <Stat label="Progress" value={prog.total ? `${prog.pct}%` : '—'} note={prog.total ? `${prog.done} of ${prog.total} ${prog.unit}` : 'Add tasks or milestones'} />
                 <Stat label="Next milestone" value={nextMs ? relativeDay(nextMs.dueOn) : '—'} note={nextMs?.title ?? 'None planned'} />
-                <Stat label="Invoiced" value={formatMoney(invoiced, ws.currency)} note={p.budgetMinor ? `of ${formatMoney(p.budgetMinor, ws.currency)} budget` : 'No budget set'} />
-                <Stat label="Paid" value={formatMoney(paid, ws.currency)} note={invoiced ? `${formatMoney(invoiced - paid, ws.currency)} outstanding` : ''} />
+                {money ? <Stat label="Invoiced" value={formatMoney(invoiced, ws.currency)} note={p.budgetMinor ? `of ${formatMoney(p.budgetMinor, ws.currency)} budget` : 'No budget set'} />
+                  : <Stat label="Due" value={p.dueOn ? relativeDay(p.dueOn) : '—'} note={p.dueOn ? formatDate(p.dueOn) : 'No due date'} />}
+                {money ? <Stat label="Paid" value={formatMoney(paid, ws.currency)} note={invoiced ? `${formatMoney(invoiced - paid, ws.currency)} outstanding` : ''} />
+                  : <Stat label="Open tasks" value={openTasks.length} note={`${tasks.length - openTasks.length} done`} />}
               </div>
               {prog.total > 0 && <div className="border-t border-line px-4 py-3"><Progress value={prog.pct} /></div>}
             </Panel>
+            <ProjectShelf project={p} />
             <Panel icon={<ListTodo />} title="Up next" action={<Button size="sm" variant="ghost" onClick={() => setTab('tasks')}>All tasks</Button>}>
               <TaskList tasks={openTasks.slice(0, 5)} showProject={false} empty={<EmptyState title="No open tasks" action={<Button size="sm" onClick={() => openQuickAdd({ projectId: p.id })}>Add task</Button>} />} />
             </Panel>
@@ -89,7 +97,7 @@ export function ProjectPage() {
                 <Field label="Start"><Input type="date" value={p.startOn ?? ''} onChange={(e) => set({ startOn: e.target.value || null })} /></Field>
                 <Field label="Due"><Input type="date" value={p.dueOn ?? ''} onChange={(e) => set({ dueOn: e.target.value || null })} /></Field>
               </div>
-              <Field label={`Budget (${ws.currency})`}><InlineInput inputMode="decimal" value={p.budgetMinor ? String(fromMinor(p.budgetMinor)) : ''} onCommit={(v) => set({ budgetMinor: toMinor(v || 0) })} placeholder="0" /></Field>
+              {money && <Field label={`Budget (${ws.currency})`}><InlineInput inputMode="decimal" value={p.budgetMinor ? String(fromMinor(p.budgetMinor)) : ''} onCommit={(v) => set({ budgetMinor: toMinor(v || 0) })} placeholder="0" /></Field>}
               <Field label="Owner"><Select value={p.ownerId ?? ''} onChange={(e) => set({ ownerId: e.target.value || null })} options={[{ value: '', label: 'No owner' }, ...members.map((m) => ({ value: m.id, label: m.name }))]} /></Field>
               <Field label="Files / updates link" hint="Shown to the client on their portal. Must start with https://">
                 <div className="flex gap-2">
@@ -119,9 +127,9 @@ export function ProjectPage() {
         </div>
       )}
 
-      {tab === 'milestones' && <Milestones projectId={p.id} />}
+      {tab === 'milestones' && prefs.modules.milestones && <Milestones projectId={p.id} />}
 
-      {tab === 'invoices' && (
+      {tab === 'invoices' && money && (
         <Panel icon={<Receipt />} title="Invoices" action={<Button size="sm" onClick={() => { const inv = createInvoice({ projectId: p.id }); nav(`/money/invoices/${inv.id}`); }}><FileText size={14} />Create invoice</Button>}>
           {invoices.length ? (
             <div className="divide-y divide-line">

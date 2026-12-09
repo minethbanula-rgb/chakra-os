@@ -1,5 +1,13 @@
 # Changelog
 
+## 3.0.0 — 2026-12-10
+
+- **Standalone product**: renamed to Studio OS with no studio-specific branding; default mark uses the studio's initial and brand colour; `VITE_APP_NAME` sets the product name per deployment.
+- **Shelf time**: stage history, time in stage, hold time and idle days for every project; per-stage limits with amber/red flags; new Metrics → Shelf time page; shelf widgets on Today and Projects; history on the project page. Migration 7 adds `projects.stage_log`, `stage_entered_at`, `hold_since`.
+- **Customize** (Settings → Customize, stored in `workspaces.prefs`): brand colour, theme, corners, density, app name, words for projects/clients/tasks, stage and status names, priority names, hidden stages, shelf limits, task ID prefix, and modules on/off.
+- **New design language**: framed light layout with a nested sidebar and counts, breadcrumbs, widget cards, and Spreadsheet / Board / Calendar / Timeline views for projects; List / Spreadsheet / Board / Calendar for tasks with task IDs, priority flags, due pills and a burndown chart. New Calendar page. Light theme by default; dark still available.
+- Fix: changing a project's stage from its page can now be undone.
+
 ## 2.2.0 — 2026-11-23
 
 - Team accounts: production build connects to the Supabase project `chakra-os-v2`; sign in with an email link.

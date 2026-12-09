@@ -13,11 +13,11 @@ export default defineConfig({
     !process.env.NO_PWA && VitePWA({
       registerType: 'autoUpdate',
       manifest: {
-        name: 'Chakra Studio OS',
-        short_name: 'Chakra',
+        name: process.env.VITE_APP_NAME || 'Studio OS',
+        short_name: process.env.VITE_APP_NAME || 'Studio OS',
         description: 'Projects, clients and money for creative studios',
-        theme_color: '#050607',
-        background_color: '#050607',
+        theme_color: '#efeff1',
+        background_color: '#efeff1',
         display: 'standalone',
         start_url: './',
         icons: [{ src: 'icon.svg', sizes: 'any', type: 'image/svg+xml', purpose: 'any maskable' }],

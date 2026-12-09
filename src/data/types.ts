@@ -33,11 +33,36 @@ export interface Workspace {
   /** Email clients automatically 3 days before and 1 / 7 days after an invoice is due (cloud only). */
   autoReminders: boolean;
   weekStartsOn: 0 | 1;
-  /** LKR per 1 USD, used for USD subscriptions when the studio currency is LKR. */
+  /** Studio-currency units per 1 USD, used for USD subscriptions. */
   fxUsd: number;
   fxUpdatedAt: string | null;
   theme: 'system' | 'light' | 'dark';
   onboarded: boolean;
+  /** Customization: branding, terminology, stage labels, shelf limits, modules. Merged with defaults by prefsOf(). */
+  prefs?: Partial<WorkspacePrefs>;
+}
+
+export interface WorkspacePrefs {
+  /** Product name in the sidebar, browser tab and sign-in screen. */
+  appName: string;
+  /** Second line under the studio name in the sidebar (e.g. a domain). */
+  tagline: string;
+  /** Brand colour (hex) for highlights, charts, progress and focus. */
+  accent: string;
+  radius: 'sharp' | 'soft' | 'round';
+  density: 'comfortable' | 'compact';
+  /** Words the app uses for its records. */
+  labels: { project: string; projects: string; client: string; clients: string; task: string; tasks: string };
+  stageLabels: Partial<Record<Stage, string>>;
+  /** Optional stages a studio doesn't use. Columns still appear while a project sits in them. */
+  hiddenStages: Stage[];
+  statusLabels: Partial<Record<TaskStatus, string>>;
+  priorityLabels: Partial<Record<Priority, string>>;
+  /** Days a project may sit in a stage before it is flagged as shelved. 0 = no limit. */
+  shelfLimits: Partial<Record<Stage, number>>;
+  /** Prefix for task IDs, e.g. "MDS" → MDS-12. */
+  taskKey: string;
+  modules: { money: boolean; subscriptions: boolean; portal: boolean; templates: boolean; milestones: boolean };
 }
 
 export interface Member extends Base {
@@ -74,6 +99,12 @@ export interface Contact extends Base {
 export const STAGES = ['Lead', 'Planning', 'In progress', 'Review', 'Delivered', 'Archived'] as const;
 export type Stage = (typeof STAGES)[number];
 export const OPEN_STAGES: Stage[] = ['Lead', 'Planning', 'In progress', 'Review'];
+export interface StageEntry {
+  stage: Stage;
+  /** ISO timestamp the project entered this stage. */
+  at: string;
+  by: ID | null;
+}
 export interface Project extends Base {
   clientId: ID | null;
   name: string;
@@ -85,6 +116,12 @@ export interface Project extends Base {
   description: string;
   driveUrl: string;
   ownerId: ID | null;
+  /** When the project entered its current stage. Drives shelf time. Older records fall back to the log or updatedAt. */
+  stageEnteredAt?: string | null;
+  /** Every stage the project has been in, oldest first. */
+  stageLog?: StageEntry[];
+  /** When the project was put on hold, or null. */
+  holdSince?: string | null;
 }
 
 export const MILESTONE_STATUSES = ['Planned', 'In progress', 'Complete'] as const;

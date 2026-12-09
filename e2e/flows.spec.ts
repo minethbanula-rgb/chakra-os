@@ -93,19 +93,50 @@ test('profile photo uploads and shows across the app', async ({ page }) => {
   const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAIAAAABCAYAAAD0In+KAAAAEUlEQVR42mP8z8DwnwEIGAEAD/8B/0JmFJ8AAAAASUVORK5CYII=', 'base64');
   await page.locator('input[type=file]').first().setInputFiles({ name: 'me.png', mimeType: 'image/png', buffer: png });
   await expect(page.getByText('Photo updated')).toBeVisible();
-  await expect(page.locator('img[alt="Mineth Banula"]').filter({ visible: true }).first()).toBeVisible();
+  await expect(page.locator('img[alt="Alex Morgan"]').filter({ visible: true }).first()).toBeVisible();
   await page.goto('./#/');
   await page.getByRole('tab', { name: 'Everyone' }).click();
-  await expect(page.locator('img[alt="Mineth Banula"]').filter({ visible: true }).first()).toBeVisible();
+  await expect(page.locator('img[alt="Alex Morgan"]').filter({ visible: true }).first()).toBeVisible();
 });
 
 test('every screen renders without errors', async ({ page }) => {
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));
   await sampleStudio(page);
-  for (const r of ['work', 'work/tasks', 'clients', 'money', 'money/invoices', 'money/expenses', 'money/subscriptions', 'money/reports', 'settings', 'settings/profile', 'settings/team', 'settings/templates', 'settings/notifications', 'settings/data']) {
+  for (const r of ['work', 'work?pview=timeline', 'work?pview=calendar', 'work/tasks', 'work/tasks?tview=sheet', 'shelf', 'calendar', 'settings/customize', 'clients', 'money', 'money/invoices', 'money/expenses', 'money/subscriptions', 'money/reports', 'settings', 'settings/profile', 'settings/team', 'settings/templates', 'settings/notifications', 'settings/data']) {
     await page.goto(`./#/${r}`);
     await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
   }
   expect(errors).toEqual([]);
+});
+
+test('shelf time: moving a project resets its stage clock', async ({ page, isMobile }) => {
+  test.skip(isMobile, 'stage select lives on the desktop project header');
+  await sampleStudio(page);
+  await page.goto('./#/shelf');
+  await expect(page.getByText('Past limit')).toBeVisible();
+  await page.getByRole('row', { name: /Lumi website/ }).click();
+  await expect(page.getByText('in Review · limit 5d')).toBeVisible();
+  await page.getByLabel('Stage').selectOption('Delivered');
+  await expect(page.getByText('0d', { exact: true }).first()).toBeVisible();
+  await expect(page.getByText(/Closed as Delivered/)).toBeVisible();
+  await page.getByRole('button', { name: 'Undo' }).click();
+  await expect(page.getByText('in Review · limit 5d')).toBeVisible();
+});
+
+test('customize: words, stage names, modules and brand colour apply everywhere', async ({ page, isMobile }) => {
+  test.skip(isMobile, 'sidebar is desktop only');
+  await sampleStudio(page);
+  await page.goto('./#/settings/customize');
+  await page.getByRole('button', { name: 'Agency' }).click();
+  await page.getByLabel('Name for Review', { exact: true }).fill('Validation');
+  await page.getByLabel('Name for Review', { exact: true }).press('Enter');
+  await page.getByRole('checkbox', { name: 'Money' }).click();
+  await page.getByRole('button', { name: 'Use #ec4899' }).click();
+  await expect(page.getByRole('navigation', { name: 'Overview' }).getByRole('link', { name: 'Jobs' })).toBeVisible();
+  await expect(page.getByRole('navigation', { name: 'Overview' }).getByRole('link', { name: /Validation/ })).toBeVisible();
+  await expect(page.getByRole('navigation', { name: 'Money' })).toHaveCount(0);
+  expect(await page.evaluate(() => document.documentElement.style.getPropertyValue('--c-accent'))).toBe('#ec4899');
+  await page.goto('./#/money');
+  await expect(page).toHaveURL(/#\/$/);
 });

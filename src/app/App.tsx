@@ -1,7 +1,7 @@
 import * as React from 'react';
 import { HashRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { useStore } from '@/data/store';
-import { useCanSeeMoney } from '@/data/hooks';
+import { useMoneyVisible, usePrefs } from '@/data/hooks';
 import { Toaster } from '@/components/ui';
 import { Shell, useApplyTheme } from './Shell';
 import { Today } from '@/features/today/Today';
@@ -13,10 +13,14 @@ import { InvoicePage } from '@/features/money/InvoicePage';
 import { Settings } from '@/features/settings/Settings';
 import { Onboarding } from '@/features/onboarding/Onboarding';
 import { Portal } from '@/features/portal/Portal';
+import { Shelf, CalendarPage } from '@/features/shelf/Shelf';
 import { useOverdueNudge } from './nudge';
 
 function Money({ children }: { children: React.ReactNode }) {
-  return useCanSeeMoney() ? <>{children}</> : <Navigate to="/" replace />;
+  return useMoneyVisible() ? <>{children}</> : <Navigate to="/" replace />;
+}
+function Module({ on, children }: { on: keyof ReturnType<typeof usePrefs>['modules']; children: React.ReactNode }) {
+  return usePrefs().modules[on] ? <>{children}</> : <Navigate to="/" replace />;
 }
 
 function Studio() {
@@ -37,8 +41,10 @@ function Studio() {
         <Route path="money/invoices" element={<Money><Invoices /></Money>} />
         <Route path="money/invoices/:id" element={<Money><InvoicePage /></Money>} />
         <Route path="money/expenses" element={<Money><Expenses /></Money>} />
-        <Route path="money/subscriptions" element={<Money><Subscriptions /></Money>} />
+        <Route path="money/subscriptions" element={<Money><Module on="subscriptions"><Subscriptions /></Module></Money>} />
         <Route path="money/reports" element={<Money><Reports /></Money>} />
+        <Route path="shelf" element={<Shelf />} />
+        <Route path="calendar" element={<CalendarPage />} />
         <Route path="settings" element={<Settings />} />
         <Route path="settings/:tab" element={<Settings />} />
         {/* v1 links */}

@@ -9,26 +9,30 @@ import { importV1, isV1 } from '@/data/importV1';
 import { sampleSnapshot } from '@/data/sample';
 import { formatDate } from '@/lib/dates';
 import { CURRENCIES, formatMoney, fromMinor, toMinor } from '@/lib/money';
-import { Avatar, Badge, Button, Checkbox, EmptyState, Field, IconButton, InlineInput, Input, Modal, PageHeader, Panel, Segmented, Select, cx, toast, useConfirm } from '@/components/ui';
+import { Avatar, Badge, Button, Checkbox, EmptyState, Field, IconButton, InlineInput, Input, Modal, PageHeader, Panel, Select, cx, toast, useConfirm } from '@/components/ui';
 import { CloudPanel } from './CloudPanel';
-import { ChakraMark } from '@/components/Brand';
+import { AppMark } from '@/components/Brand';
+import { Customize } from './Customize';
+import { usePrefs } from '@/data/hooks';
 import { readAvatarFile, readImageFile } from '@/components/SiteIcon';
 
 const TABS = [
-  ['studio', 'Studio'], ['profile', 'Profile'], ['team', 'Team'], ['templates', 'Templates'], ['notifications', 'Notifications'], ['data', 'Data & sync'],
+  ['studio', 'Studio'], ['customize', 'Customize'], ['profile', 'Profile'], ['team', 'Team'], ['templates', 'Templates'], ['notifications', 'Notifications'], ['data', 'Data & sync'],
 ] as const;
 
 export function Settings() {
   const { tab = 'studio' } = useParams();
+  const prefs = usePrefs();
   return (
     <>
-      <PageHeader title="Settings" />
+      <PageHeader title="Settings" sub="Your studio's details, how the app looks and the words it uses, your team and your data." />
       <div className="-mx-4 mb-5 flex gap-6 overflow-x-auto border-b border-line px-4 md:mx-0 md:px-0">
-        {TABS.map(([k, label]) => (
+        {TABS.filter(([k]) => k !== 'templates' || prefs.modules.templates).map(([k, label]) => (
           <NavLink key={k} to={k === 'studio' ? '/settings' : `/settings/${k}`} end className={() => cx('relative h-10 shrink-0 px-1 text-sm font-medium', tab === k ? 'text-ink after:absolute after:inset-x-0 after:-bottom-px after:h-0.5 after:bg-accent' : 'text-muted hover:text-ink')}>{label}</NavLink>
         ))}
       </div>
       {tab === 'studio' && <Studio />}
+      {tab === 'customize' && <Customize />}
       {tab === 'profile' && <Profile />}
       {tab === 'team' && <Team />}
       {tab === 'templates' && <Templates />}
@@ -57,7 +61,7 @@ function Studio() {
           <Field label="Website"><InlineInput value={ws.website} onCommit={(v) => updateWorkspace({ website: v })} /></Field>
           <Field label="Address" className="sm:col-span-2"><InlineInput value={ws.address} onCommit={(v) => updateWorkspace({ address: v })} /></Field>
           <div className="flex flex-wrap items-center gap-3 sm:col-span-2">
-            <div className="grid h-16 w-16 place-items-center overflow-hidden rounded-xl border border-line bg-subtle p-2">{ws.logo ? <img src={ws.logo} alt="Logo" className="h-full w-full object-contain" /> : <ChakraMark size={36} className="text-ink" />}</div>
+            <div className="grid h-16 w-16 place-items-center overflow-hidden rounded-xl border border-line bg-subtle p-2">{ws.logo ? <img src={ws.logo} alt="Logo" className="h-full w-full object-contain" /> : <AppMark size={36} />}</div>
             <div className="min-w-48 flex-1 text-[13px]"><div className="font-medium">Logo</div><div className="text-muted">PNG, JPG, SVG or WebP under 400 KB. Used in the app, invoices, PDFs and the client portal.</div></div>
             <input ref={fileRef} type="file" accept="image/png,image/jpeg,image/svg+xml,image/webp" className="hidden" onChange={(e) => onLogo(e.target.files?.[0])} />
             <Button size="sm" onClick={() => fileRef.current?.click()}><Upload size={14} />{ws.logo ? 'Replace logo' : 'Upload logo'}</Button>
@@ -77,11 +81,8 @@ function Studio() {
           {ws.currency !== 'USD' && <Field label={`1 USD in ${ws.currency}`} hint="Used for USD subscriptions"><InlineInput inputMode="decimal" value={String(ws.fxUsd)} onCommit={(v) => updateWorkspace({ fxUsd: Number(v) || ws.fxUsd, fxUpdatedAt: new Date().toISOString() })} /></Field>}
         </div>
       </Panel>
-      <Panel icon={<Palette />} title="Appearance">
-        <div className="flex flex-wrap items-center gap-4 p-4">
-          <Segmented value={ws.theme} onChange={(theme) => updateWorkspace({ theme })} options={[{ value: 'system', label: 'System' }, { value: 'light', label: 'Light' }, { value: 'dark', label: 'Dark' }]} />
-          <Segmented value={String(ws.weekStartsOn) as '0' | '1'} onChange={(v) => updateWorkspace({ weekStartsOn: Number(v) as 0 | 1 })} options={[{ value: '1', label: 'Week starts Monday' }, { value: '0', label: 'Sunday' }]} />
-        </div>
+      <Panel icon={<Palette />} title="Appearance, words and stages" action={<NavLink to="/settings/customize"><Button size="sm">Open Customize</Button></NavLink>}>
+        <p className="p-4 text-[13px] text-muted">Brand colour, theme, corner style, what you call projects and clients, stage names and shelf-time limits all live in Customize.</p>
       </Panel>
     </div>
   );
@@ -297,7 +298,7 @@ function Data() {
     const blob = new Blob([JSON.stringify(snapshot(), null, 2)], { type: 'application/json' });
     const a = document.createElement('a');
     a.href = URL.createObjectURL(blob);
-    a.download = `chakra-backup-${new Date().toISOString().slice(0, 10)}.json`;
+    a.download = `studio-backup-${new Date().toISOString().slice(0, 10)}.json`;
     a.click();
     URL.revokeObjectURL(a.href);
   };
@@ -310,7 +311,7 @@ function Data() {
         confirm.ask('Import v1 backup?', `Replaces everything here with ${report.counts.projects} projects, ${report.counts.tasks} tasks, ${report.counts.clients} clients, ${report.counts.invoices} invoices and ${report.counts.transactions} income/expense entries (income ${formatMoney(report.incomeMinor, snap.workspace.currency)}, expenses ${formatMoney(report.expenseMinor, snap.workspace.currency)}). ${report.warnings.join(' ')}`, 'Replace and import', async () => { await replaceSnapshot(snap); toast('v1 backup imported'); nav('/'); });
       } else if ((json as Snapshot).schema === 2) {
         confirm.ask('Restore backup?', 'Replaces everything here with the backup file.', 'Replace and restore', async () => { await replaceSnapshot(json as Snapshot); toast('Backup restored'); nav('/'); });
-      } else toast('That file is not a Chakra backup', { tone: 'danger' });
+      } else toast('That file is not a backup from this app', { tone: 'danger' });
     } catch {
       toast('Could not read that file', { tone: 'danger' });
     }
@@ -321,7 +322,7 @@ function Data() {
       <CloudPanel />
       <Panel icon={<DatabaseBackup />} title="Backup and restore">
         <div className="grid gap-3 p-4 text-[13px]">
-          <p className="text-muted">Download everything as a JSON file, or restore one. v1 backups (Chakra Studio OS version 1) are converted automatically.</p>
+          <p className="text-muted">Download everything as a JSON file, or restore one. Backups from version 1 of this app are converted automatically.</p>
           <div className="flex flex-wrap gap-2">
             <Button onClick={download}><Download size={15} />Download backup</Button>
             <input ref={fileRef} type="file" accept="application/json,.json" className="hidden" onChange={(e) => onFile(e.target.files?.[0])} />

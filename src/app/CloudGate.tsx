@@ -1,5 +1,6 @@
 import * as React from 'react';
-import { ChakraMark } from '@/components/Brand';
+import { AppMark } from '@/components/Brand';
+import { BUILD_APP_NAME } from '@/lib/prefs';
 import type { Session } from '@supabase/supabase-js';
 import { Mail, Loader2 } from 'lucide-react';
 import { supabase, cloudBackend } from '@/data/cloud';
@@ -52,7 +53,7 @@ export function CloudGate({ children }: { children: React.ReactNode }) {
   return (
     <div className="grid min-h-dvh place-items-center bg-bg px-4">
       <div className="w-full max-w-sm">
-        <div className="mb-6 flex items-center gap-3"><ChakraMark size={40} className="text-ink" /><div><div className="text-lg font-semibold">Chakra Studio OS</div><div className="text-[13px] text-muted">Projects, clients and money</div></div></div>
+        <div className="mb-6 flex items-center gap-3"><AppMark size={40} letter={BUILD_APP_NAME} /><div><div className="text-lg font-semibold">{BUILD_APP_NAME}</div><div className="text-[13px] text-muted">Projects, clients and money for creative studios</div></div></div>
         {phase.kind === 'loading' && <div className="flex items-center gap-2 text-muted"><Loader2 className="animate-spin" size={18} />Loading your studio…</div>}
         {phase.kind === 'signin' && <SignIn />}
         {phase.kind === 'create' && <CreateStudio onDone={() => session && open(session)} />}

@@ -3,7 +3,7 @@ import { Link, useNavigate, useParams } from 'react-router-dom';
 import { ArrowLeft, Contact, Copy, ExternalLink, FileText, FolderKanban, Globe, Link2Off, NotebookPen, Plus, Receipt, RefreshCw, Search, SlidersHorizontal, Star, Trash2, Users } from 'lucide-react';
 import type { ClientStatus } from '@/data/types';
 import { CLIENT_STATUSES } from '@/data/types';
-import { useLive, useRecord, useTables, useWorkspace, openNewClient, openNewProject } from '@/data/hooks';
+import { useLive, useRecord, useTables, useWorkspace, openNewClient, openNewProject, usePrefs } from '@/data/hooks';
 import { createInvoice, deleteClient, disablePortal, enablePortal, portalLinkFor } from '@/data/actions';
 import { createRecord, removeRecord, updateRecord } from '@/data/store';
 import { formatDate } from '@/lib/dates';
@@ -21,6 +21,8 @@ export function Clients() {
   const nav = useNavigate();
   const [q, setQ] = React.useState('');
   const [filter, setFilter] = React.useState<'Active' | 'All'>('Active');
+  const prefs = usePrefs();
+  const L = prefs.labels;
   const outstandingFor = (id: string) => live(tables.invoices).filter((i) => i.clientId === id && (i.status === 'Sent' || i.status === 'Partially paid')).reduce((s, i) => s + totalsFor(tables, i).balance, 0);
   const list = clients
     .filter((c) => filter === 'All' || c.status === 'Active')
@@ -28,7 +30,7 @@ export function Clients() {
     .sort((a, b) => a.name.localeCompare(b.name));
   return (
     <>
-      <PageHeader title="Clients" action={<Button variant="primary" onClick={openNewClient}><Plus size={16} />New client</Button>} />
+      <PageHeader title={L.clients} sub={`Everyone you work with, their ${L.projects.toLowerCase()} and what they owe. Open one for contacts, notes${prefs.modules.portal ? ' and their private progress portal' : ''}.`} action={<Button variant="primary" onClick={openNewClient}><Plus size={16} />New {L.client.toLowerCase()}</Button>} />
       <div className="mb-4 flex flex-wrap items-center gap-2">
         <Segmented value={filter} onChange={setFilter} options={['Active', 'All']} />
         <div className="relative ml-auto w-full sm:w-64">
@@ -73,6 +75,7 @@ export function ClientPage() {
   const ws = useWorkspace();
   const nav = useNavigate();
   const confirm = useConfirm();
+  const prefs = usePrefs();
   if (!c || c.deletedAt) return <EmptyState title="Client not found" action={<Link to="/clients"><Button>Back to clients</Button></Link>} />;
   const set = (patch: Partial<typeof c>) => updateRecord('clients', c.id, patch);
   const projects = live(tables.projects).filter((p) => p.clientId === c.id);
@@ -136,7 +139,7 @@ export function ClientPage() {
         </div>
 
         <div className="grid gap-4">
-          <PortalPanel clientId={c.id} />
+          {prefs.modules.portal && <PortalPanel clientId={c.id} />}
           <Contacts clientId={c.id} />
           <Panel icon={<SlidersHorizontal />} title="Details">
             <div className="grid gap-3 p-4">
