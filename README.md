@@ -29,8 +29,8 @@ It runs in two modes from the same build:
 
 | Mode | When | Data lives |
 | --- | --- | --- |
-| Local | No Supabase keys set | This browser only (works offline, installable) |
-| Cloud | `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY` set | Supabase Postgres, live for the whole team, cached offline |
+| Local | No Firebase config set | This browser only (works offline, installable) |
+| Cloud | `VITE_FIREBASE_*` set in `.env.production` | Firebase (Firestore), live for the whole team, cached offline |
 
 ## Quick start
 
@@ -41,11 +41,12 @@ npm run dev          # http://localhost:5173 — local mode, pick "Explore a sam
 
 | Command | What it does |
 | --- | --- |
-| `npm run build:offline` | Build without Supabase (local mode) |
+| `npm run build:offline` | Build without Firebase (local mode) |
 | `npm run dev` | Dev server |
 | `npm run typecheck` | TypeScript, strict |
 | `npm test` | Unit tests: money maths, cycle dates, quick-add parsing, v1 import, store actions, undo |
-| `npm run test:db` | Applies the migration to a throwaway Postgres and runs the RLS / portal tests (needs `postgresql` installed; no Docker) |
+| `npm run test:rules` | Runs the Firestore security-rule tests on the Firebase emulator (needs Java 21) |
+| `npm run deploy:rules` | Publishes `firestore.rules` to your Firebase project (`npx firebase-tools login` first) |
 | `npx playwright test` | Browser flows at 1440 px and phone size (first run, check-in + undo, quick add, invoice → cash, portal, every screen) |
 | `npm run build` | Production build into `dist/` (PWA included) |
 
@@ -58,18 +59,15 @@ src/
   app/            Shell (sidebar, phone tab bar, shortcuts), router, cloud sign-in gate
   components/ui   Buttons, fields, side panel / bottom sheet, toasts with Undo, badges
   data/
-    types.ts      Every record type — one per Postgres table
+    types.ts      Every record type — one Firestore collection each
     store.ts      Zustand store: create / update / soft-delete, batching, undo
     actions.ts    Domain actions: complete task (recurrence), record payment (+ income), templates, portal links…
     backend.ts    Local backend (localStorage, cross-tab sync)
-    cloud.ts      Supabase backend (per-record upserts, realtime, offline queue + cache)
+    cloud.ts      Firebase backend (Firestore listeners, offline cache, invitations, portal publishing)
     importV1.ts   Converts a v1 "Back Up Workspace" file
   features/       today · work · clients · money · settings · portal · onboarding
   lib/            Pure logic: dates & cycles, money in minor units, invoice maths, quick-add parser
-supabase/
-  migrations/     Schema + RLS (init), hourly scheduler (schedule)
-  functions/      `scheduled`: daily digests + opt-in invoice reminders (Resend)
-  tests/          RLS tests + local runner
+firestore.rules   Who can read and write what (tests in rules/)
 e2e/              Playwright flows
 ```
 
@@ -83,7 +81,7 @@ Rules the code follows:
 
 ## Branding, PDFs and icons
 
-- **Logo**: upload one on the welcome screen or in Settings → Studio (PNG, JPG, SVG or WebP, under 400 KB). It appears in the top bar, on invoices, in PDFs and on the client portal. Without one, the Chakra mark is used.
+- **Logo**: upload one on the welcome screen or in Settings → Studio (PNG, JPG, SVG or WebP, under 400 KB). It appears in the top bar, on invoices, in PDFs and on the client portal. Without one, a mark with your studio's initial in its brand colour is used.
 - **PDF export**: invoices (Download PDF on the invoice, or the icon in the invoice list) and reports (Money → Reports → Export PDF) download as real A4 PDF files built in the browser with jsPDF, which loads only when you export.
 - **Website icons**: subscriptions and clients show their website's favicon automatically (Google's favicon service, then DuckDuckGo, then the site itself), with the first letter as a fallback. A subscription can also have an uploaded logo.
 
@@ -91,31 +89,30 @@ Rules the code follows:
 
 `N` new task · `⌘K` / `Ctrl K` or `/` search & commands · `G` then `T` `W` `C` `M` `S` jump to Today / Work / Clients / Money / Settings · `Esc` close.
 
-## Cloud setup (team use)
+## Cloud setup (team use) — Firebase
 
-**Current production project:** Supabase `chakra-os-v2` (ref `bihpfoptgtduwguacqqq`, Mumbai). Migrations 1, 3, 4 and 5 are applied (apply 6 and 7 before deploying v3); the client config is in `.env.production`. `npm run build` builds for it; `npm run build:offline` builds local mode (used by the browser tests).
+Cloud mode uses Firebase on the free **Spark** plan: Firebase Auth (email + password and Google) and Cloud Firestore. Firebase never pauses idle projects. Without a Firebase config the app runs in local mode, saving to the browser only.
 
-Remaining dashboard steps for this project (Authentication section):
-- **URL Configuration** → Site URL `https://minethbanula-rgb.github.io/chakra-os/`; Redirect URLs add `https://minethbanula-rgb.github.io/chakra-os/**` and `http://localhost:5173/**`.
-- **SMTP** → custom SMTP (e.g. Resend) so sign-in links reach teammates. Supabase's built-in email only reaches your own organisation's members and is heavily rate-limited.
-- Optional **Google** provider → then build with `VITE_AUTH_GOOGLE=1` to show the button.
+1. **Create a project** at console.firebase.google.com (Analytics optional). Stay on Spark.
+2. **Authentication → Sign-in method:** enable **Email/Password** and **Google**. Under **Settings → Authorized domains**, add `minethbanula-rgb.github.io` (and any other domain you host on).
+3. **Firestore Database → Create database** in production mode, in a region near you (e.g. `asia-south1`).
+4. **Register a web app** (Project settings → Your apps → `</>`), then copy its config into `.env.production`:
+   `VITE_FIREBASE_API_KEY`, `VITE_FIREBASE_AUTH_DOMAIN`, `VITE_FIREBASE_PROJECT_ID`, `VITE_FIREBASE_STORAGE_BUCKET`, `VITE_FIREBASE_MESSAGING_SENDER_ID`, `VITE_FIREBASE_APP_ID`. These are public by design; `firestore.rules` protects the data.
+5. **Publish the security rules** once: `npx firebase-tools login`, then `npm run deploy:rules -- --project <project-id>`. To have CI publish them on every merge to `main`, add the repo variable `FIREBASE_PROJECT_ID` and the secret `FIREBASE_SERVICE_ACCOUNT` (a service-account JSON key with the *Firebase Rules Admin* role).
+6. **First sign-in** asks you to create your studio; you become its owner. In **Settings → Team**, add people by email and role. They join by signing in with Google, or by creating an account with that email and confirming it from the email Firebase sends.
 
-Setting up a fresh project from scratch:
+Free-plan limits worth knowing: 50,000 reads and 20,000 writes a day, 1 GB stored. That's plenty for a small studio. Firebase's free plan sends only 5 sign-in-link emails a day, so the app uses passwords and Google instead of email links.
 
-1. **Create two Supabase projects**: `chakra-staging` and `chakra-production`. Do not reuse the v1 project.
-2. **Apply the schema** to each: `supabase link --project-ref <ref> && supabase db push`. After the first push, CI applies new migrations on merge to `main`.
-3. **Auth** (Dashboard → Authentication):
-   - Enable Email (magic link) and, optionally, Google.
-   - Site URL `https://app.chakradigital.co`; add your Vercel preview domain pattern to redirect URLs.
-   - Set up custom SMTP (e.g. Resend) and send yourself a test sign-in **before inviting anyone**. Confirmations are required; invites are claimed only by confirmed emails.
-4. **Emails and reminders** (optional but recommended):
-   - Verify the sending domain in Resend (SPF, DKIM, DMARC).
-   - `supabase secrets set RESEND_API_KEY=… CRON_SECRET=<random> MAIL_FROM="Chakra Studio <studio@chakradigital.co>" APP_URL=https://app.chakradigital.co`
-   - `supabase functions deploy scheduled --no-verify-jwt`
-   - Dashboard → Vault: add `project_url` (`https://<ref>.supabase.co`) and `cron_secret` (same value). The `…_schedule.sql` migration then calls the function hourly; each person's digest goes out at the studio's digest time. Client invoice reminders only send when **Settings → Notifications → automatic reminders** is on (`auto_reminders`).
-5. **Hosting.** The app deploys to GitHub Pages from `main` via `.github/workflows/pages.yml` (one-time: Settings → Pages → Source: **GitHub Actions**). For cloud mode add repo variables `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY`, and add `https://minethbanula-rgb.github.io/chakra-os/` to Supabase redirect URLs. Set the repo variable `SUPABASE_PROJECT_REF` (plus the `SUPABASE_ACCESS_TOKEN` and `SUPABASE_DB_PASSWORD` secrets) to have CI apply migrations.
-   Optionally also **deploy on Vercel** for per-PR previews: import the repo, framework "Vite", and set `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY` per environment (Preview → staging, Production → production). Every pull request gets a preview URL; production rolls back in one click.
-6. **First sign-in** creates your studio and makes you the owner. In **Settings → Team**, add people by email and role; they sign in with that email and land on Today.
+How the data is laid out (see `firestore.rules`):
+
+| Path | Who |
+| --- | --- |
+| `workspaces/{id}` | Studio settings. Members read; owners/admins edit |
+| `workspaces/{id}/roles/{uid}` | Who belongs, and their role. Only owners/admins change roles; nobody can give themselves a role |
+| `workspaces/{id}/{projects, tasks, clients, …}` | Members read and write |
+| `workspaces/{id}/{invoices, payments, transactions, subscriptions, portalLinks, invoiceItems}` | Owners/admins only |
+| `invites/{studio}_{email}` | Readable only by that verified email; accepting gives exactly the invited role |
+| `portals/{sha256(link)}` | The client-safe portal page; anyone with the link can open it, nobody can list them |
 
 ### Roles
 
@@ -123,11 +120,11 @@ Setting up a fresh project from scratch:
 | --- | --- |
 | Owner | Everything, including managing other owners |
 | Admin | Everything except changing owners |
-| Member | Projects, tasks, clients, milestones. No money tables (enforced by RLS, hidden in the UI) |
+| Member | Projects, tasks, clients, milestones. No money (enforced by the security rules, hidden in the UI) |
 
 ### Client portal
 
-**Clients → Client portal → Create portal link** makes a random 256-bit link. Only its SHA-256 fingerprint is stored in the cloud; the link is shown once to copy, and **Replace link** invalidates the old one. The public `portal_view` function returns studio name/logo, the client's active and delivered projects, client-visible milestones, task counts and the files link. Invoices, contacts, notes, briefs and tasks are never returned. `supabase/tests/rls.test.sql` checks this.
+**Clients → Client portal → Create portal link** makes a random 256-bit link. Only its SHA-256 fingerprint is stored in the cloud; the link is shown once to copy, and **Replace link** turns the old one off. While an owner or admin has the app open, it keeps a public copy of the portal at `portals/{fingerprint}`. The copy holds only the studio name and logo, the client's active and delivered projects, client-visible milestones, task counts and the files link. Invoices, contacts, notes and task titles are never written there (`tests/cloud.test.ts` checks this).
 
 ## Moving from v1
 
@@ -145,4 +142,5 @@ Retired meeting records from v1 are not imported; they stay in your v1 backup fi
 
 - Online payment links: "Send" downloads the invoice PDF and opens your mail app with the email pre-written.
 - Meeting or calendar sync.
+- Scheduled emails (daily digests, automatic invoice reminders): these would need Cloud Functions, which require Firebase's paid plan.
 - Not yet: time tracking, multiple studios per login (the schema is already workspace-scoped).

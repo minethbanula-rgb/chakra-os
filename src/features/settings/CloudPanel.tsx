@@ -1,6 +1,6 @@
 import * as React from 'react';
 import { Cloud, LogOut, Upload } from 'lucide-react';
-import { cloudConfigured, supabase } from '@/data/cloud';
+import { cloudConfigured } from '@/data/cloudConfig';
 import { LOCAL_KEY } from '@/data/backend';
 import { replaceSnapshot, useStore } from '@/data/store';
 import type { Snapshot } from '@/data/types';
@@ -10,8 +10,8 @@ import { Badge, Button, Panel, toast, useConfirm } from '@/components/ui';
 export function CloudPanel() {
   const kind = useStore((s) => s.backend?.kind);
   const [email, setEmail] = React.useState<string | null>(null);
+  React.useEffect(() => { if (kind === 'cloud') void import('@/data/cloud').then((m) => setEmail(m.auth?.currentUser?.email ?? null)); }, [kind]);
   const confirm = useConfirm();
-  React.useEffect(() => { supabase?.auth.getUser().then(({ data }) => setEmail(data.user?.email ?? null)); }, []);
   const localRaw = typeof localStorage !== 'undefined' ? localStorage.getItem(LOCAL_KEY) : null;
   const v1Raw = typeof localStorage !== 'undefined' ? localStorage.getItem('chakra-studio-os-v1') : null;
   const v1 = React.useMemo(() => { try { const j = v1Raw ? JSON.parse(v1Raw) : null; return isV1(j) ? j : null; } catch { return null; } }, [v1Raw]);
@@ -38,7 +38,7 @@ export function CloudPanel() {
                 })}><Upload size={14} />Import v1 data</Button>
               </div>
             )}
-            <Button size="sm" className="justify-self-start" onClick={async () => { await supabase!.auth.signOut(); location.reload(); }}><LogOut size={14} />Sign out</Button>
+            <Button size="sm" className="justify-self-start" onClick={async () => { const [{ signOut }, { auth }] = await Promise.all([import('firebase/auth'), import('@/data/cloud')]); await signOut(auth!); location.reload(); }}><LogOut size={14} />Sign out</Button>
           </>
         ) : (
           <>
@@ -46,7 +46,7 @@ export function CloudPanel() {
             <p className="text-muted">
               {cloudConfigured
                 ? 'Cloud is configured for this build. Reload to sign in.'
-                : 'To share with your team, get live updates, client portal links and email reminders, deploy with a Supabase project (see README → Cloud setup). Your local data can be uploaded after you sign in.'}
+                : 'To share with your team, get live updates and client portal links, deploy with a Firebase project (see README → Cloud setup). Your local data can be uploaded after you sign in.'}
             </p>
           </>
         )}

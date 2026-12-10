@@ -1,39 +1,40 @@
-import { describe, it, expect } from 'vitest';
-import type { SupabaseClient } from '@supabase/supabase-js';
-import { cloudBackend } from '@/data/cloud';
+import { describe, it, expect, beforeEach } from 'vitest';
+import { initStore, replaceSnapshot, useStore } from '@/data/store';
+import { localBackend } from '@/data/backend';
+import { sampleSnapshot } from '@/data/sample';
+import { buildPortal, sha256Hex } from '@/lib/portal';
 
-/** Minimal stand-in that behaves like supabase-js channels: same topic → same channel, no .on() after subscribe(). */
-function fakeClient() {
-  const channels = new Map<string, { topic: string; subscribed: boolean; on: () => unknown; subscribe: () => unknown }>();
-  const client = {
-    channel(name: string) {
-      const topic = `realtime:${name}`;
-      let ch = channels.get(topic);
-      if (!ch) {
-        const c = {
-          topic, subscribed: false,
-          on() { if (c.subscribed) throw new Error(`cannot add \`postgres_changes\` callbacks for ${topic} after \`subscribe()\`.`); return c; },
-          subscribe() { c.subscribed = true; return c; },
-        };
-        ch = c;
-        channels.set(topic, ch);
-      }
-      return ch;
-    },
-    getChannels: () => [...channels.values()],
-    removeChannel: async (ch: { topic: string }) => { channels.delete(ch.topic); return 'ok'; },
-  };
-  return { client: client as unknown as SupabaseClient, channels };
-}
+const mem = () => { const m = new Map<string, string>(); return { getItem: (k: string) => m.get(k) ?? null, setItem: (k: string, v: string) => void m.set(k, v), removeItem: (k: string) => void m.delete(k), clear: () => m.clear(), key: () => null, length: 0 } as Storage; };
 
-describe('cloud realtime', () => {
-  it('subscribing twice for the same studio does not throw and leaves one channel', () => {
-    const { client, channels } = fakeClient();
-    const a = cloudBackend('ws-1', 'u-1', 'owner', client);
-    const b = cloudBackend('ws-1', 'u-1', 'owner', client);
-    expect(() => a.subscribe!(() => {}, () => {})).not.toThrow();
-    expect(() => b.subscribe!(() => {}, () => {})).not.toThrow();
-    expect(() => a.subscribe!(() => {}, () => {})).not.toThrow();
-    expect(channels.size).toBe(1);
+beforeEach(async () => {
+  await initStore(localBackend(mem()));
+  await replaceSnapshot(sampleSnapshot());
+});
+
+describe('client portal view', () => {
+  it('carries only client-safe fields: no money, notes, contacts or task titles', () => {
+    const s = useStore.getState();
+    const client = Object.values(s.tables.clients).find((c) => Object.values(s.tables.projects).some((p) => p.clientId === c.id && p.stage !== 'Lead'))!;
+    const view = buildPortal(s.tables, s.workspace, client.id)!;
+    expect(view.client).toEqual({ name: client.name });
+    expect(view.projects.length).toBeGreaterThan(0);
+    const json = JSON.stringify(view);
+    for (const leak of ['budgetMinor', 'amountMinor', 'notes', 'phone', 'assigneeId', 'invoice']) expect(json).not.toContain(leak);
+    for (const t of Object.values(s.tables.tasks)) expect(json).not.toContain(t.title);
+    expect(Object.keys(view.projects[0]).sort()).toEqual(['driveUrl', 'dueOn', 'milestones', 'name', 'onHold', 'stage', 'startOn', 'tasksDone', 'tasksTotal']);
+  });
+
+  it('leaves out leads and archived projects, and deleted clients', () => {
+    const s = useStore.getState();
+    for (const c of Object.values(s.tables.clients)) {
+      const view = buildPortal(s.tables, s.workspace, c.id);
+      for (const p of view?.projects ?? []) expect(['Planning', 'In progress', 'Review', 'Delivered']).toContain(p.stage);
+    }
+    const c = Object.values(s.tables.clients)[0];
+    expect(buildPortal({ ...s.tables, clients: { ...s.tables.clients, [c.id]: { ...c, deletedAt: new Date().toISOString() } } }, s.workspace, c.id)).toBeNull();
+  });
+
+  it('stores links by SHA-256 fingerprint', async () => {
+    expect(await sha256Hex('abc')).toBe('ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad');
   });
 });

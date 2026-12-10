@@ -1,6 +1,6 @@
 import * as React from 'react';
 import { useNavigate, useParams, NavLink } from 'react-router-dom';
-import { Bell, Building2, Camera, CircleUser, DatabaseBackup, Download, LayoutTemplate, Mail, Palette, Plus, RotateCcw, Smartphone, Trash2, Upload, Users, Wallet } from 'lucide-react';
+import { Building2, Camera, CircleUser, DatabaseBackup, Download, LayoutTemplate, Mail, Palette, Plus, RotateCcw, Smartphone, Trash2, Upload, Users, Wallet } from 'lucide-react';
 import type { Role, Snapshot, Template, TemplateItem, Member } from '@/data/types';
 import { ROLES, PRIORITIES } from '@/data/types';
 import { useLive, useMeId, useWorkspace, useTables } from '@/data/hooks';
@@ -9,7 +9,7 @@ import { importV1, isV1 } from '@/data/importV1';
 import { sampleSnapshot } from '@/data/sample';
 import { formatDate } from '@/lib/dates';
 import { CURRENCIES, formatMoney, fromMinor, toMinor } from '@/lib/money';
-import { Avatar, Badge, Button, Checkbox, EmptyState, Field, IconButton, InlineInput, Input, Modal, PageHeader, Panel, Select, cx, toast, useConfirm } from '@/components/ui';
+import { Avatar, Badge, Button, EmptyState, Field, IconButton, InlineInput, Input, Modal, PageHeader, Panel, Select, cx, toast, useConfirm } from '@/components/ui';
 import { CloudPanel } from './CloudPanel';
 import { AppMark } from '@/components/Brand';
 import { Customize } from './Customize';
@@ -100,7 +100,7 @@ function Team() {
     createRecord('members', { name: f.name.trim(), email: f.email.trim().toLowerCase(), role: f.role, title: f.title, avatar: null, status: cloud && f.email ? 'Invited' : 'Active' }, `Add ${f.name}`);
     setF({ name: '', email: '', role: 'member', title: '' });
     setOpen(false);
-    toast(cloud && f.email ? `Invite saved. ${f.name} can sign in with ${f.email}.` : `Added ${f.name}`);
+    toast(cloud && f.email ? `Invite saved. ${f.name} can join by signing in with Google or creating an account with ${f.email}.` : `Added ${f.name}`);
   };
   const owners = members.filter((m) => m.role === 'owner').length;
   return (
@@ -262,22 +262,11 @@ function TemplateEditor({ id, onClose }: { id: string; onClose: () => void }) {
 }
 
 function Notifications() {
-  const ws = useWorkspace();
-  const cloud = useStore((s) => s.backend?.kind === 'cloud');
   const [perm, setPerm] = React.useState(typeof Notification !== 'undefined' ? Notification.permission : 'unsupported');
   return (
     <div className="grid max-w-3xl gap-4">
-      <Panel title={<span className="flex items-center gap-2"><Bell size={15} />Daily digest</span>}>
-        <div className="grid gap-3 p-4 sm:grid-cols-2">
-          <Field label="Send my digest at" hint="Overdue and today's tasks, milestones and money alerts."><Input type="time" value={ws.digestTime} onChange={(e) => updateWorkspace({ digestTime: e.target.value })} /></Field>
-          <div className="text-[13px] text-muted sm:pt-6">{cloud ? 'Digest emails and invoice reminders are sent by the server.' : 'Digest emails and automatic invoice reminders need cloud sync (Settings → Data & sync).'}</div>
-        </div>
-      </Panel>
-      <Panel icon={<Mail />} title="Invoice reminders to clients">
-        <div className="grid gap-2 p-4 text-[13px]">
-          <label className="flex items-center gap-2.5 text-sm"><Checkbox checked={ws.autoReminders} label="Automatic reminders" onChange={(v) => updateWorkspace({ autoReminders: v })} />Email clients automatically about unpaid invoices</label>
-          <p className="text-muted">Sent to the client's primary contact 3 days before the due date, then 1 and 7 days after, at your digest time. Polite, short, and only while a balance is due.{!cloud && ' Needs cloud sync.'} You can always send one by hand from the invoice.</p>
-        </div>
+      <Panel icon={<Mail />} title="Emails">
+        <p className="p-4 text-[13px] text-muted">Today, the Shelf time page and money alerts show what needs attention when you open the app. Invoice reminders are sent by hand from each invoice (it opens your mail app with the email written). Scheduled emails aren't included because they would need a paid server plan.</p>
       </Panel>
       <Panel icon={<Smartphone />} title="On this device">
         <div className="flex flex-wrap items-center justify-between gap-3 p-4 text-[13px]">

@@ -1,66 +1,89 @@
 import * as React from 'react';
+import {
+  GoogleAuthProvider, createUserWithEmailAndPassword, onAuthStateChanged, sendEmailVerification, sendPasswordResetEmail,
+  signInWithEmailAndPassword, signInWithPopup, signInWithRedirect, signOut, updateProfile, type User,
+} from 'firebase/auth';
+import { Loader2, MailCheck } from 'lucide-react';
 import { AppMark } from '@/components/Brand';
 import { BUILD_APP_NAME } from '@/lib/prefs';
-import type { Session } from '@supabase/supabase-js';
-import { Mail, Loader2 } from 'lucide-react';
-import { supabase, cloudBackend } from '@/data/cloud';
-import { initStore } from '@/data/store';
-import { Button, Field, Input } from '@/components/ui';
+import { auth, cloudBackend, createStudio, myStudios, publishPortals } from '@/data/cloud';
+import { initStore, useStore } from '@/data/store';
+import { Button, Field, Input, Segmented } from '@/components/ui';
 
 type Phase = { kind: 'loading' } | { kind: 'signin' } | { kind: 'create' } | { kind: 'ready' } | { kind: 'error'; message: string };
 
+/** Friendly words for the Firebase Auth errors people actually hit. */
+export function authMessage(e: unknown): string {
+  const code = (e as { code?: string })?.code ?? '';
+  const map: Record<string, string> = {
+    'auth/invalid-credential': 'That email and password don\'t match. Try again or reset your password.',
+    'auth/wrong-password': 'That email and password don\'t match. Try again or reset your password.',
+    'auth/user-not-found': 'No account with that email yet. Create one instead.',
+    'auth/email-already-in-use': 'An account with this email already exists. Sign in instead.',
+    'auth/weak-password': 'Use at least 8 characters for your password.',
+    'auth/invalid-email': 'That email address doesn\'t look right.',
+    'auth/too-many-requests': 'Too many attempts. Wait a few minutes and try again.',
+    'auth/network-request-failed': 'Can\'t reach the server. Check your connection.',
+    'auth/popup-closed-by-user': 'Google sign-in was closed before it finished.',
+    'auth/unauthorized-domain': 'This web address isn\'t allowed to sign in yet. Add it in Firebase → Authentication → Settings → Authorized domains.',
+    'auth/operation-not-allowed': 'This sign-in method is turned off. Enable it in Firebase → Authentication → Sign-in method.',
+    'permission-denied': 'You don\'t have access to that studio.',
+  };
+  return map[code] ?? (e instanceof Error ? e.message : String(e));
+}
+
 /** Cloud mode: sign in, find (or create) the studio, then load it. */
 export function CloudGate({ children }: { children: React.ReactNode }) {
-  const [session, setSession] = React.useState<Session | null | undefined>(undefined);
+  const [user, setUser] = React.useState<User | null | undefined>(undefined);
   const [phase, setPhase] = React.useState<Phase>({ kind: 'loading' });
+  React.useEffect(() => onAuthStateChanged(auth!, setUser), []);
 
-  React.useEffect(() => {
-    supabase!.auth.getSession().then(({ data }) => setSession(data.session));
-    const { data } = supabase!.auth.onAuthStateChange((_e, s) => setSession(s));
-    return () => data.subscription.unsubscribe();
-  }, []);
-
-  const open = React.useCallback(async (s: Session) => {
+  const open = React.useCallback(async (u: User) => {
     setPhase({ kind: 'loading' });
     try {
-      const { data: wsIds, error } = await supabase!.rpc('claim_memberships');
-      if (error) throw error;
-      const ids = (wsIds ?? []) as string[];
-      if (!ids.length) return setPhase({ kind: 'create' });
+      const studios = await myStudios(u);
+      if (!studios.length) return setPhase({ kind: 'create' });
       const preferred = localStorage.getItem('chakra-workspace');
-      const wsId = ids.includes(preferred ?? '') ? preferred! : ids[0];
-      localStorage.setItem('chakra-workspace', wsId);
-      const { data: me } = await supabase!.from('members').select('role').eq('workspace_id', wsId).eq('user_id', s.user.id).is('deleted_at', null).single();
-      await initStore(cloudBackend(wsId, s.user.id, (me?.role ?? 'member') as 'owner' | 'admin' | 'member'));
+      const pick = studios.find((s) => s.workspaceId === preferred) ?? studios[0];
+      localStorage.setItem('chakra-workspace', pick.workspaceId);
+      await initStore(cloudBackend(pick.workspaceId, u.uid, pick.role));
       setPhase({ kind: 'ready' });
+      // Owners and admins keep their clients' portal pages up to date.
+      if (pick.role !== 'member') {
+        let timer: ReturnType<typeof setTimeout> | undefined;
+        const publish = () => { clearTimeout(timer); timer = setTimeout(() => { const s = useStore.getState(); void publishPortals({ schema: 2, workspace: s.workspace, tables: s.tables, meId: s.meId }, pick.workspaceId); }, 2500); };
+        publish();
+        useStore.subscribe((s, prev) => { if (s.tables !== prev.tables || s.workspace !== prev.workspace) publish(); });
+      }
     } catch (e) {
-      setPhase({ kind: 'error', message: e instanceof Error ? e.message : String(e) });
+      setPhase({ kind: 'error', message: authMessage(e) });
     }
   }, []);
 
-  // Supabase reports the same sign-in several times (initial session, SIGNED_IN, hourly TOKEN_REFRESHED).
-  // Load the studio once per user; reloading it each time re-subscribed realtime and failed.
+  // Firebase reports the same account more than once (initial state, token refresh). Open the studio once per account.
   const openedFor = React.useRef<string | null>(null);
   React.useEffect(() => {
-    if (session === undefined) return;
-    if (!session) { openedFor.current = null; setPhase({ kind: 'signin' }); return; }
-    if (openedFor.current === session.user.id) return;
-    openedFor.current = session.user.id;
-    void open(session);
-  }, [session, open]);
+    if (user === undefined) return;
+    if (!user) { openedFor.current = null; setPhase({ kind: 'signin' }); return; }
+    if (openedFor.current === user.uid) return;
+    openedFor.current = user.uid;
+    void open(user);
+  }, [user, open]);
+
+  const retry = async () => { if (!user) return; await user.reload(); await user.getIdToken(true); void open(auth!.currentUser!); };
 
   if (phase.kind === 'ready') return <>{children}</>;
   return (
-    <div className="grid min-h-dvh place-items-center bg-bg px-4">
+    <div className="grid min-h-dvh place-items-center bg-bg px-4 py-10">
       <div className="w-full max-w-sm">
         <div className="mb-6 flex items-center gap-3"><AppMark size={40} letter={BUILD_APP_NAME} /><div><div className="text-lg font-semibold">{BUILD_APP_NAME}</div><div className="text-[13px] text-muted">Projects, clients and money for creative studios</div></div></div>
         {phase.kind === 'loading' && <div className="flex items-center gap-2 text-muted"><Loader2 className="animate-spin" size={18} />Loading your studio…</div>}
         {phase.kind === 'signin' && <SignIn />}
-        {phase.kind === 'create' && <CreateStudio onDone={() => session && open(session)} />}
+        {phase.kind === 'create' && user && <CreateStudio user={user} onDone={() => open(user)} onRecheck={retry} />}
         {phase.kind === 'error' && (
           <div className="grid gap-3 rounded-xl border border-bad/30 bg-bad-soft p-4 text-sm text-bad">
             <p>{phase.message}</p>
-            <div className="flex gap-2"><Button size="sm" onClick={() => session && open(session)}>Try again</Button><Button size="sm" variant="ghost" onClick={() => supabase!.auth.signOut()}>Sign out</Button></div>
+            <div className="flex gap-2"><Button size="sm" onClick={retry}>Try again</Button><Button size="sm" variant="ghost" onClick={() => signOut(auth!)}>Sign out</Button></div>
           </div>
         )}
       </div>
@@ -69,58 +92,107 @@ export function CloudGate({ children }: { children: React.ReactNode }) {
 }
 
 function SignIn() {
+  const [mode, setMode] = React.useState<'signin' | 'signup'>('signin');
+  const [name, setName] = React.useState('');
   const [email, setEmail] = React.useState('');
-  const [sent, setSent] = React.useState(false);
+  const [password, setPassword] = React.useState('');
   const [busy, setBusy] = React.useState(false);
   const [err, setErr] = React.useState('');
-  const redirect = `${location.origin}${location.pathname}`;
+  const [note, setNote] = React.useState('');
+
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
-    setBusy(true); setErr('');
-    const { error } = await supabase!.auth.signInWithOtp({ email: email.trim().toLowerCase(), options: { emailRedirectTo: redirect } });
+    setBusy(true); setErr(''); setNote('');
+    const mail = email.trim().toLowerCase();
+    try {
+      if (mode === 'signup') {
+        if (password.length < 8) throw Object.assign(new Error(''), { code: 'auth/weak-password' });
+        const cred = await createUserWithEmailAndPassword(auth!, mail, password);
+        if (name.trim()) await updateProfile(cred.user, { displayName: name.trim() });
+        await sendEmailVerification(cred.user, { url: location.href.split('#')[0] }).catch(() => undefined);
+      } else {
+        await signInWithEmailAndPassword(auth!, mail, password);
+      }
+    } catch (e2) { setErr(authMessage(e2)); }
     setBusy(false);
-    if (error) setErr(error.message); else setSent(true);
   };
-  if (sent) return <div className="glass rounded-2xl p-5 text-sm"><Mail className="mb-2 text-accent" /><p className="font-medium">Check your email</p><p className="mt-1 text-muted">We sent a sign-in link to {email}. Open it on this device.</p><Button size="sm" variant="ghost" className="mt-3" onClick={() => setSent(false)}>Use another email</Button></div>;
+  const google = async () => {
+    setErr('');
+    const provider = new GoogleAuthProvider();
+    provider.setCustomParameters({ prompt: 'select_account' });
+    try { await signInWithPopup(auth!, provider); }
+    catch (e2) {
+      const code = (e2 as { code?: string }).code;
+      if (code === 'auth/popup-blocked' || code === 'auth/operation-not-supported-in-this-environment') await signInWithRedirect(auth!, provider);
+      else setErr(authMessage(e2));
+    }
+  };
+  const reset = async () => {
+    setErr(''); setNote('');
+    if (!email.trim()) return setErr('Type your email above first.');
+    try { await sendPasswordResetEmail(auth!, email.trim().toLowerCase()); setNote(`If ${email.trim()} has an account, a reset link is on its way.`); }
+    catch (e2) { setErr(authMessage(e2)); }
+  };
+
   return (
-    <div className="grid gap-4 glass rounded-2xl p-5">
-      {/* Shown once Google is enabled in Supabase (Authentication → Providers) and VITE_AUTH_GOOGLE=1 is set. */}
-      {import.meta.env.VITE_AUTH_GOOGLE === '1' && <>
-        <Button onClick={() => supabase!.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: redirect } })}>Continue with Google</Button>
-        <div className="flex items-center gap-3 text-xs text-faint"><span className="h-px flex-1 bg-line" />or<span className="h-px flex-1 bg-line" /></div>
-      </>}
+    <div className="glass grid gap-4 rounded-2xl p-5">
+      <Button onClick={google} className="w-full">
+        <svg width="16" height="16" viewBox="0 0 48 48" aria-hidden="true"><path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.2-.1-2.4-.4-3.5z"/><path fill="#FF3D00" d="m6.3 14.7 6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-8l-6.5 5C9.5 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.2-.1-2.4-.4-3.5z"/></svg>
+        Continue with Google
+      </Button>
+      <div className="flex items-center gap-3 text-xs text-faint"><span className="h-px flex-1 bg-line" />or with email<span className="h-px flex-1 bg-line" /></div>
+      <Segmented value={mode} onChange={(m) => { setMode(m); setErr(''); setNote(''); }} options={[{ value: 'signin', label: 'Sign in' }, { value: 'signup', label: 'Create account' }]} className="w-full [&>button]:flex-1" />
       <form onSubmit={submit} className="grid gap-3">
-        <Field label="Work email"><Input type="email" required value={email} onChange={(e) => setEmail(e.target.value)} placeholder="you@studio.com" /></Field>
-        {err && <p className="text-[13px] text-bad">{err}</p>}
-        <Button type="submit" variant="primary" disabled={busy}>{busy ? 'Sending…' : 'Email me a sign-in link'}</Button>
+        {mode === 'signup' && <Field label="Your name"><Input autoComplete="name" value={name} onChange={(e) => setName(e.target.value)} /></Field>}
+        <Field label="Email"><Input type="email" autoComplete="email" required value={email} onChange={(e) => setEmail(e.target.value)} placeholder="you@studio.com" /></Field>
+        <Field label="Password" hint={mode === 'signup' ? 'At least 8 characters.' : undefined}>
+          <Input type="password" autoComplete={mode === 'signup' ? 'new-password' : 'current-password'} required minLength={mode === 'signup' ? 8 : undefined} value={password} onChange={(e) => setPassword(e.target.value)} />
+        </Field>
+        {err && <p role="alert" className="text-[13px] text-bad">{err}</p>}
+        {note && <p className="text-[13px] text-good">{note}</p>}
+        <Button type="submit" variant="primary" disabled={busy}>{busy ? 'One moment…' : mode === 'signup' ? 'Create account' : 'Sign in'}</Button>
+        {mode === 'signin' && <button type="button" onClick={reset} className="justify-self-start text-[12.5px] text-muted hover:text-ink">Forgot password?</button>}
       </form>
-      <p className="text-xs text-faint">Invited by your studio? Sign in with the email they added. No password needed.</p>
+      <p className="text-xs text-faint">Invited by your studio? Use the email they invited. With email and password you'll confirm the address once before you can join.</p>
     </div>
   );
 }
 
-function CreateStudio({ onDone }: { onDone: () => void }) {
+function CreateStudio({ user, onDone, onRecheck }: { user: User; onDone: () => void; onRecheck: () => void }) {
   const [name, setName] = React.useState('');
-  const [owner, setOwner] = React.useState('');
+  const [owner, setOwner] = React.useState(user.displayName ?? '');
   const [busy, setBusy] = React.useState(false);
   const [err, setErr] = React.useState('');
+  const [sent, setSent] = React.useState(false);
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
-    setBusy(true);
-    const { data, error } = await supabase!.rpc('create_workspace', { studio_name: name.trim(), owner_name: owner.trim() });
-    setBusy(false);
-    if (error) return setErr(error.message);
-    localStorage.setItem('chakra-workspace', String(data));
-    onDone();
+    setBusy(true); setErr('');
+    try {
+      const id = await createStudio(user, name.trim(), owner.trim());
+      localStorage.setItem('chakra-workspace', id);
+      onDone();
+    } catch (e2) { setErr(authMessage(e2)); setBusy(false); }
   };
   return (
-    <form onSubmit={submit} className="grid gap-3 glass rounded-2xl p-5">
-      <p className="text-sm text-muted">You're not part of a studio yet. Create one, or ask your studio owner to invite this email.</p>
-      <Field label="Studio name"><Input required value={name} onChange={(e) => setName(e.target.value)} /></Field>
-      <Field label="Your name"><Input value={owner} onChange={(e) => setOwner(e.target.value)} /></Field>
-      {err && <p className="text-[13px] text-bad">{err}</p>}
-      <Button type="submit" variant="primary" disabled={busy || !name.trim()}>Create studio</Button>
-      <Button variant="ghost" size="sm" onClick={() => supabase!.auth.signOut()}>Sign out</Button>
-    </form>
+    <div className="grid gap-3">
+      {!user.emailVerified && (
+        <div className="glass grid gap-2 rounded-2xl p-4 text-[13px]">
+          <div className="flex items-center gap-2 font-medium"><MailCheck size={16} className="text-accent" />Confirm {user.email}</div>
+          <p className="text-muted">If your studio invited you, open the confirmation link we emailed, then press "I've confirmed". Not invited? Create your studio below.</p>
+          <div className="flex flex-wrap gap-2">
+            <Button size="sm" variant="primary" onClick={onRecheck}>I've confirmed</Button>
+            <Button size="sm" disabled={sent} onClick={async () => { try { await sendEmailVerification(user, { url: location.href.split('#')[0] }); setSent(true); } catch (e2) { setErr(authMessage(e2)); } }}>{sent ? 'Sent' : 'Resend email'}</Button>
+          </div>
+        </div>
+      )}
+      <form onSubmit={submit} className="glass grid gap-3 rounded-2xl p-5">
+        <p className="text-sm text-muted">{user.emailVerified ? 'You\'re not part of a studio yet. Create one, or ask your studio owner to invite ' + (user.email ?? 'this email') + '.' : 'Start a new studio'}</p>
+        <Field label="Studio name"><Input required value={name} onChange={(e) => setName(e.target.value)} /></Field>
+        <Field label="Your name"><Input value={owner} onChange={(e) => setOwner(e.target.value)} /></Field>
+        {err && <p role="alert" className="text-[13px] text-bad">{err}</p>}
+        <Button type="submit" variant="primary" disabled={busy || !name.trim()}>{busy ? 'Creating…' : 'Create studio'}</Button>
+        <Button type="button" variant="ghost" size="sm" onClick={() => signOut(auth!)}>Sign out ({user.email})</Button>
+      </form>
+    </div>
   );
 }
