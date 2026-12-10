@@ -5,6 +5,7 @@ import type { MilestoneStatus, Stage } from '@/data/types';
 import { MILESTONE_STATUSES, STAGES } from '@/data/types';
 import { useLive, useMembers, useRecord, useTables, useWorkspace, openQuickAdd, usePrefs, useMoneyVisible } from '@/data/hooks';
 import { ProjectShelf } from './ProjectShelf';
+import { EditableProjectThumb } from '@/components/ProjectThumb';
 import { stageLabel } from '@/lib/prefs';
 import { addMilestone, createInvoice, deleteProject, setMilestoneStatus } from '@/data/actions';
 import { removeRecord, updateRecord } from '@/data/store';
@@ -50,6 +51,7 @@ export function ProjectPage() {
     <div>
       <Link to="/work" className="mb-3 inline-flex items-center gap-1 text-[13px] text-muted hover:text-ink md:hidden"><ArrowLeft size={14} />{prefs.labels.projects}</Link>
       <div className="mb-5 flex flex-wrap items-start justify-between gap-3">
+        <EditableProjectThumb project={p} size={52} />
         <div className="min-w-0 flex-1">
           <InlineInput aria-label="Project name" value={p.name} onCommit={(v) => v.trim() && set({ name: v.trim() })} className="!h-auto !border-transparent !bg-transparent !px-0 !py-0 text-[22px] font-semibold tracking-tight !shadow-none hover:!border-line focus:!px-2" />
           <div className="mt-1 flex flex-wrap items-center gap-2 text-[13px] text-muted">

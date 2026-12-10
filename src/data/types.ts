@@ -122,6 +122,8 @@ export interface Project extends Base {
   stageLog?: StageEntry[];
   /** When the project was put on hold, or null. */
   holdSince?: string | null;
+  /** Small square picture or icon (PNG data URL, 128 px), or null for the letter tile. */
+  thumb?: string | null;
 }
 
 export const MILESTONE_STATUSES = ['Planned', 'In progress', 'Complete'] as const;
