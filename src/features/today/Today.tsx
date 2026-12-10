@@ -4,7 +4,6 @@ import { AlertTriangle, CalendarCheck2, CalendarDays, CheckCircle2, CircleDollar
 import { useLive, useMeId, useRecord, useTables, useWorkspace, openQuickAdd, usePrefs, useMoneyVisible } from '@/data/hooks';
 import { shelvedProjects } from '@/lib/shelf';
 import { isOpenProject } from '@/lib/domain';
-import { BigStat, WidgetCard } from '@/components/widgets';
 import { Hourglass } from 'lucide-react';
 import { stageLabel } from '@/lib/prefs';
 import { setMilestoneStatus } from '@/data/actions';
@@ -57,12 +56,6 @@ export function Today() {
             <p className="mt-1.5 text-[13.5px] text-muted">{summary}</p>
           </div>
           {meId && <Segmented value={scope} onChange={setScope} options={[{ value: 'mine', label: 'My work' }, { value: 'all', label: 'Everyone' }]} />}
-        </div>
-        <div className="mt-5 grid grid-cols-2 gap-4 lg:grid-cols-4">
-          <WidgetCard icon={<AlertTriangle />} title="Overdue"><BigStat value={b.overdue.length} label={b.overdue.length ? 'need attention' : 'nothing late'} tone={b.overdue.length ? 'bad' : undefined} /></WidgetCard>
-          <WidgetCard icon={<Sun />} title="Due today"><BigStat value={b.today.length} label={b.today.length ? `${prefs.labels.tasks.toLowerCase()} for today` : 'a clear day'} /></WidgetCard>
-          <WidgetCard icon={<CalendarDays />} title="This week"><BigStat value={b.week.length} label="in the next 7 days" /></WidgetCard>
-          <Link to="/shelf" className="contents"><WidgetCard icon={<Hourglass />} title="On the shelf" className="transition-colors hover:border-line-strong"><BigStat value={shelved.filter((x) => x.state === 'over').length} label={shelved.length ? `past stage limit · ${shelved.filter((x) => x.state === 'warn').length} close` : `${prefs.labels.projects.toLowerCase()} moving well`} tone={shelved.some((x) => x.state === 'over') ? 'warn' : undefined} /></WidgetCard></Link>
         </div>
       </section>
 

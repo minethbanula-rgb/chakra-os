@@ -17,7 +17,7 @@ export function MoneyTabs() {
     <NavLink to={to} end={end} className={({ isActive }) => cx('relative h-10 shrink-0 px-1 text-sm font-medium', isActive ? 'text-ink after:absolute after:inset-x-0 after:-bottom-px after:h-0.5 after:bg-accent' : 'text-muted hover:text-ink')}>{label}</NavLink>
   );
   return (
-    <div className="-mx-4 mb-5 flex gap-6 overflow-x-auto border-b border-line px-4 md:hidden">
+    <div className="-mx-4 mb-5 flex gap-6 overflow-x-auto border-b border-line px-4 md:mx-0 md:px-0">
       {tab('/money', 'Overview', true)}{tab('/money/invoices', 'Invoices')}{tab('/money/expenses', 'Income & expenses')}{tab('/money/subscriptions', 'Subscriptions')}{tab('/money/reports', 'Reports')}
     </div>
   );

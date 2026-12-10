@@ -103,7 +103,7 @@ test('every screen renders without errors', async ({ page }) => {
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));
   await sampleStudio(page);
-  for (const r of ['work', 'work?pview=timeline', 'work?pview=calendar', 'work/tasks', 'work/tasks?tview=sheet', 'shelf', 'calendar', 'settings/customize', 'clients', 'money', 'money/invoices', 'money/expenses', 'money/subscriptions', 'money/reports', 'settings', 'settings/profile', 'settings/team', 'settings/templates', 'settings/notifications', 'settings/data']) {
+  for (const r of ['work', 'work?pview=list', 'work/tasks', 'work/tasks?tview=board', 'work/tasks?tview=calendar', 'shelf', 'calendar', 'settings/customize', 'clients', 'money', 'money/invoices', 'money/expenses', 'money/subscriptions', 'money/reports', 'settings', 'settings/profile', 'settings/team', 'settings/templates', 'settings/notifications', 'settings/data']) {
     await page.goto(`./#/${r}`);
     await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
   }
@@ -113,15 +113,14 @@ test('every screen renders without errors', async ({ page }) => {
 test('shelf time: moving a project resets its stage clock', async ({ page, isMobile }) => {
   test.skip(isMobile, 'stage select lives on the desktop project header');
   await sampleStudio(page);
-  await page.goto('./#/shelf');
-  await expect(page.getByText('Past limit')).toBeVisible();
+  await page.goto('./#/work');
+  await page.getByRole('link', { name: /sitting too long/ }).click();
   await page.getByRole('row', { name: /Lumi website/ }).click();
-  await expect(page.getByText('in Review · limit 5d')).toBeVisible();
+  await expect(page.getByText('· limit 5')).toBeVisible();
   await page.getByLabel('Stage').selectOption('Delivered');
-  await expect(page.getByText('0d', { exact: true }).first()).toBeVisible();
-  await expect(page.getByText(/Closed as Delivered/)).toBeVisible();
+  await expect(page.getByText('· limit 5')).toHaveCount(0);
   await page.getByRole('button', { name: 'Undo' }).click();
-  await expect(page.getByText('in Review · limit 5d')).toBeVisible();
+  await expect(page.getByText('· limit 5')).toBeVisible();
 });
 
 test('customize: words, stage names, modules and brand colour apply everywhere', async ({ page, isMobile }) => {
@@ -133,10 +132,26 @@ test('customize: words, stage names, modules and brand colour apply everywhere',
   await page.getByLabel('Name for Review', { exact: true }).press('Enter');
   await page.getByRole('checkbox', { name: 'Money' }).click();
   await page.getByRole('button', { name: 'Use #ec4899' }).click();
-  await expect(page.getByRole('navigation', { name: 'Overview' }).getByRole('link', { name: 'Jobs' })).toBeVisible();
-  await expect(page.getByRole('navigation', { name: 'Overview' }).getByRole('link', { name: /Validation/ })).toBeVisible();
-  await expect(page.getByRole('navigation', { name: 'Money' })).toHaveCount(0);
+  const side = page.getByRole('navigation', { name: 'Sidebar' });
+  await expect(side.getByRole('link', { name: 'Jobs' })).toBeVisible();
+  await expect(side.getByRole('link', { name: 'Money' })).toHaveCount(0);
   expect(await page.evaluate(() => document.documentElement.style.getPropertyValue('--c-accent'))).toBe('#ec4899');
+  await side.getByRole('link', { name: 'Jobs' }).click();
+  await page.getByRole('tab', { name: 'Board' }).click();
+  await expect(page.getByRole('region', { name: 'Validation' })).toBeVisible();
   await page.goto('./#/money');
   await expect(page).toHaveURL(/#\/$/);
+});
+
+test('projects can have a small picture', async ({ page, isMobile }) => {
+  test.skip(isMobile, 'hover controls are desktop only');
+  await sampleStudio(page);
+  await page.goto('./#/work?pview=board');
+  await page.getByRole('link', { name: 'Lumi website' }).click();
+  // 2x2 red PNG
+  const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAYAAABytg0kAAAAEklEQVR42mP8z8DwnwEIGGEMAD3zA/2VwYc0AAAAAElFTkSuQmCC', 'base64');
+  await page.locator('input[type="file"][accept^="image/png"]').setInputFiles({ name: 'logo.png', mimeType: 'image/png', buffer: png });
+  await expect(page.getByText('Picture updated')).toBeVisible();
+  await page.goto('./#/work?pview=board');
+  await expect(page.getByRole('link', { name: 'Lumi website' }).locator('img')).toHaveAttribute('src', /^data:image\/png/);
 });

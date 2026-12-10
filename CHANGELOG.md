@@ -1,5 +1,12 @@
 # Changelog
 
+## 3.2.0 — 2026-12-10
+
+- **Simpler screens**: removed the dashboard widgets from Projects, Tasks and Today; projects show straight away (Board or List). Tasks: List, Board or Calendar.
+- **Simpler sidebar**: Today, Projects, Tasks, Clients, Money and Settings. Money's sections are tabs on the Money pages.
+- **Project pictures**: click the tile on a project to add a small picture or icon (PNG, JPG, WebP or SVG, cropped square to a 128 px PNG). It shows on cards, the list and task cards.
+- Project cards are compact: picture, name, client, time in stage, due date and progress. Projects that sit past their stage limit show as a single "sitting too long" button.
+
 ## 3.1.0 — 2026-12-10
 
 - **Cloud moves from Supabase to Firebase** (free Spark plan, never pauses): Firebase Auth with email + password and Google, Cloud Firestore with live updates and offline cache. Security is in `firestore.rules`, with emulator tests in `rules/` run by CI.
