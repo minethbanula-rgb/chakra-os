@@ -30,13 +30,13 @@ interface UI {
   taskId: ID | null;
   quickAdd: { open: boolean; projectId?: ID | null; status?: Collections['tasks']['status'] };
   palette: boolean;
-  newProject: { open: boolean; clientId?: ID | null };
+  newProject: { open: boolean; clientId?: ID | null; stage?: Collections['projects']['stage'] };
   newClient: boolean;
 }
 export const useUI = create<UI>(() => ({ taskId: null, quickAdd: { open: false }, palette: false, newProject: { open: false }, newClient: false }));
 export const openTask = (id: ID | null) => useUI.setState({ taskId: id });
 export const openQuickAdd = (o: Omit<UI['quickAdd'], 'open'> = {}) => useUI.setState({ quickAdd: { open: true, ...o } });
-export const openNewProject = (clientId?: ID | null) => useUI.setState({ newProject: { open: true, clientId } });
+export const openNewProject = (clientId?: ID | null, stage?: Collections['projects']['stage']) => useUI.setState({ newProject: { open: true, clientId, stage } });
 export const openNewClient = () => useUI.setState({ newClient: true });
 
 /** In cloud mode members don't see money; locally everyone is the owner. */
