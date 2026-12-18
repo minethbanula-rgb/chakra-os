@@ -56,7 +56,7 @@ export function InvoicePage() {
           <div className="flex flex-wrap gap-2">
             <IconButton label="Print" onClick={() => window.print()}><Printer size={16} /></IconButton>
             <Button onClick={pdf}><Download size={15} />Download PDF</Button>
-            {inv.status === 'Draft' && <Button variant="primary" onClick={send}><Send size={15} />Send</Button>}
+            {inv.status === 'Draft' && <Button variant="primary" onClick={send}><Send size={15} />Prepare email</Button>}
             {(inv.status === 'Sent' || inv.status === 'Partially paid') && <>
               {status === 'Overdue' && <a href={invoiceEmail(inv, 'reminder')}><Button><Mail size={15} />Send reminder</Button></a>}
               <Button variant="primary" onClick={() => setPayOpen(true)}><Wallet size={15} />Record payment</Button>
@@ -64,6 +64,8 @@ export function InvoicePage() {
           </div>
         </div>
 
+        {inv.status === 'Draft' && <p className="mb-4 rounded-lg border border-line bg-panel px-4 py-3 text-sm text-muted">Prepare email downloads the PDF, marks the invoice as sent and opens your mail app. Attach the PDF before sending.</p>}
+        {(inv.status === 'Sent' || inv.status === 'Partially paid') && <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-line bg-panel px-4 py-3"><div><span className="text-xs text-muted">Outstanding balance</span><div className={cx('tabular text-xl font-semibold', status === 'Overdue' && 'text-bad')}>{money(t.balance)}</div></div><span className="text-sm text-muted">Due {formatDate(inv.dueOn)}</span></div>}
         <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_320px]">
           <div className="grid gap-4">
             <Panel>
