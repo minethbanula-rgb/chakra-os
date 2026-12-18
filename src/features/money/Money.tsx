@@ -63,10 +63,10 @@ export function MoneyOverview() {
       </div>
       <div className="grid gap-4">
         <section className="glass rounded-2xl">
-          <div className="border-b border-line px-5 py-3.5 text-[15px] font-medium">Net this {period === 'cycle' ? (ws.cycleStartDay === 1 ? 'month' : 'cycle') : period}</div>
+          <div className="border-b border-line px-5 py-4 text-[15px] font-semibold">Net this {period === 'cycle' ? (ws.cycleStartDay === 1 ? 'month' : 'cycle') : period}</div>
           <div className="px-5 py-6">
             <div className="flex flex-wrap items-baseline gap-3">
-              <span className={cx('tabular text-[44px] font-medium leading-none tracking-[-0.04em] md:text-[56px]', cur.net < 0 && 'text-bad')}>{new Intl.NumberFormat('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(cur.net / 100)}</span>
+              <span className={cx('tabular text-[44px] font-semibold leading-none tracking-[-0.05em] md:text-[56px]', cur.net < 0 && 'text-bad')}>{new Intl.NumberFormat('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(cur.net / 100)}</span>
               <span className="text-[15px] text-muted">{ws.currency}</span>
             </div>
             <p className="mt-3 text-[14px] text-muted">{formatMoney(cur.income, ws.currency)} in · {formatMoney(cur.expense, ws.currency)} out{ws.monthlyTargetMinor && period === 'cycle' ? ` · ${Math.round((cur.income / ws.monthlyTargetMinor) * 100)}% of income target` : ''}</p>
@@ -116,8 +116,8 @@ function BarChart({ data, currency }: { data: ReturnType<typeof buckets>; curren
       <div className="relative flex items-end gap-2 border-b border-line" style={{ height: h }} role="img" aria-label="Income and expenses by period">
         {data.map((d, i) => (
           <div key={d.key} className="relative flex h-full flex-1 items-end justify-center gap-1" onMouseEnter={() => setHover(i)} onMouseLeave={() => setHover(null)} onClick={() => setHover(hover === i ? null : i)}>
-            <div className="w-full max-w-7 rounded-t-md bg-accent transition-[height]" style={{ height: `${(d.income / max) * 100}%`, minHeight: d.income ? 2 : 0 }} />
-            <div className="w-full max-w-7 rounded-t-md border border-line-strong bg-faint/25 transition-[height]" style={{ height: `${(d.expense / max) * 100}%`, minHeight: d.expense ? 2 : 0 }} />
+            <div className="studio-bar-y w-full max-w-7 rounded-t-md bg-accent" style={{ height: `${(d.income / max) * 100}%`, minHeight: d.income ? 2 : 0 }} />
+            <div className="studio-bar-y w-full max-w-7 rounded-t-md border border-line-strong bg-faint/25" style={{ height: `${(d.expense / max) * 100}%`, minHeight: d.expense ? 2 : 0 }} />
             {hover === i && (
               <div className="anim-pop absolute bottom-full z-10 mb-2 w-40 rounded-lg border border-line-strong bg-elevated p-2.5 text-xs shadow-pop">
                 <div className="mb-1 font-medium">{formatDate(d.start)} – {formatDate(d.end)}</div>
@@ -203,7 +203,7 @@ export function Expenses() {
     <>
       <PageHeader title="Income & expenses" action={<Button variant="primary" onClick={() => setEditing('new')}><Plus size={16} />Add entry</Button>} />
       <MoneyTabs />
-      <div className="mb-4 flex flex-wrap items-center gap-2">
+      <div className="mb-5 flex flex-wrap items-center gap-2.5">
         <Segmented value={type} onChange={setType} options={[{ value: 'all', label: 'All' }, { value: 'Income', label: 'Income' }, { value: 'Expense', label: 'Expenses' }]} />
         <Segmented value={period} onChange={setPeriod} options={[{ value: 'cycle', label: ws.cycleStartDay === 1 ? 'Month' : 'Cycle' }, { value: 'quarter', label: 'Quarter' }, { value: 'year', label: 'Year' }]} />
         <span className="ml-auto text-[13px] text-muted">{r.label}</span>

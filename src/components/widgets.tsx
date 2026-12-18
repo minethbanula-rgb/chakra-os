@@ -22,9 +22,9 @@ export const PRIORITY_TONE: Record<Priority, string> = { High: 'text-bad', Mediu
 /** A dashboard widget: icon + title, optional tools on the right, borderless body. */
 export function WidgetCard({ icon, title, sub, tools, children, className }: { icon?: React.ReactNode; title: React.ReactNode; sub?: React.ReactNode; tools?: React.ReactNode; children: React.ReactNode; className?: string }) {
   return (
-    <section className={cx('glass flex min-w-0 flex-col rounded-2xl p-4', className)}>
-      <header className="mb-3 flex min-h-7 items-center justify-between gap-2">
-        <div className="flex min-w-0 items-center gap-2 text-[13.5px] font-medium">
+    <section className={cx('studio-card glass flex min-w-0 flex-col rounded-2xl p-5', className)}>
+      <header className="mb-4 flex min-h-7 items-center justify-between gap-3">
+        <div className="flex min-w-0 items-center gap-2.5 text-[14px] font-semibold">
           {icon && <span className="text-muted [&_svg]:h-4 [&_svg]:w-4">{icon}</span>}
           <span className="truncate">{title}</span>
           {sub && <span className="truncate font-normal text-faint">{sub}</span>}
@@ -40,7 +40,7 @@ export function WidgetCard({ icon, title, sub, tools, children, className }: { i
 export function BigStat({ value, label, icon, tone }: { value: React.ReactNode; label: React.ReactNode; icon?: React.ReactNode; tone?: 'bad' | 'warn' | 'good' }) {
   return (
     <div className="min-w-0">
-      <div className={cx('tabular text-[22px] font-semibold leading-none tracking-[-0.02em]', tone === 'bad' && 'text-bad', tone === 'warn' && 'text-warn', tone === 'good' && 'text-good')}>{value}</div>
+      <div className={cx('tabular text-[25px] font-semibold leading-none tracking-[-0.035em]', tone === 'bad' && 'text-bad', tone === 'warn' && 'text-warn', tone === 'good' && 'text-good')}>{value}</div>
       <div className="mt-1.5 flex items-center gap-1 text-[12.5px] leading-tight text-muted">{label}{icon && <span className="text-accent [&_svg]:h-3.5 [&_svg]:w-3.5">{icon}</span>}</div>
     </div>
   );
@@ -117,7 +117,7 @@ export function StackBar({ segments, height = 40, className }: { segments: { val
   return (
     <div className={cx('flex overflow-hidden rounded-lg', className)} style={{ height }} role="img" aria-label={segments.map((s) => `${s.label} ${s.value}`).join(', ')}>
       {segments.filter((s) => s.value > 0).map((s, i) => (
-        <div key={s.label} title={`${s.label}: ${s.value}`} className="relative h-full transition-[width]" style={{ width: `${(s.value / total) * 100}%`, background: s.color }}>
+        <div key={s.label} title={`${s.label}: ${s.value}`} className="studio-bar-x relative h-full" style={{ width: `${(s.value / total) * 100}%`, background: s.color }}>
           {i > 0 && <span className="absolute inset-y-0 left-0 w-px bg-white/40" />}
         </div>
       ))}
@@ -179,7 +179,7 @@ export function BarRows({ rows }: { rows: { label: string; value: number; displa
           <div key={r.label} className="grid grid-cols-[88px_minmax(0,1fr)_44px] items-center gap-2 text-[12.5px]">
             <span className="truncate text-muted">{r.label}</span>
             <div className="relative h-2.5 rounded-full bg-subtle">
-              <div className="absolute inset-y-0 left-0 rounded-full" style={{ width: `${(r.value / max) * 100}%`, background: over ? 'var(--c-bad)' : r.color }} />
+              <div className="studio-bar-x absolute inset-y-0 left-0 rounded-full" style={{ width: `${(r.value / max) * 100}%`, background: over ? 'var(--c-bad)' : r.color }} />
               {r.limit ? <span title={`Limit ${r.limit}d`} className="absolute -top-1 h-[18px] w-0.5 rounded-full bg-ink/40" style={{ left: `${(r.limit / max) * 100}%` }} /> : null}
             </div>
             <span className={cx('tabular text-right font-medium', over && 'text-bad')}>{r.display}</span>
@@ -209,7 +209,7 @@ export function MonthCalendar({ items, weekStartsOn = 1 }: { items: CalItem[]; w
   const t = today();
   return (
     <div className="glass overflow-hidden rounded-2xl">
-      <div className="flex items-center justify-between border-b border-line px-4 py-2.5">
+      <div className="flex items-center justify-between border-b border-line px-4 py-3">
         <span className="text-[14px] font-semibold">{first.toLocaleDateString('en-US', { month: 'long', year: 'numeric' })}</span>
         <div className="flex items-center gap-1">
           <button aria-label="Previous month" onClick={() => shift(-1)} className="grid h-7 w-7 place-items-center rounded-md text-muted hover:bg-hover"><ChevronLeft size={16} /></button>
@@ -217,17 +217,17 @@ export function MonthCalendar({ items, weekStartsOn = 1 }: { items: CalItem[]; w
           <button aria-label="Next month" onClick={() => shift(1)} className="grid h-7 w-7 place-items-center rounded-md text-muted hover:bg-hover"><ChevronRight size={16} /></button>
         </div>
       </div>
-      <div className="grid grid-cols-7 border-b border-line text-[11.5px] text-faint">{names.map((n) => <div key={n} className="px-2 py-1.5">{n}</div>)}</div>
+      <div className="grid grid-cols-7 border-b border-line bg-subtle/50 text-[12px] font-medium text-muted">{names.map((n) => <div key={n} className="px-2 py-1.5">{n}</div>)}</div>
       <div className="grid grid-cols-7">
         {days.map((d, i) => {
           const list = byDate.get(d) ?? [];
           const inMonth = parseISODate(d).getMonth() === month;
           return (
-            <div key={d} className={cx('min-h-[92px] border-line p-1.5', i % 7 !== 6 && 'border-r', i < 35 && 'border-b', !inMonth && 'bg-subtle/60')}>
+            <div key={d} className={cx('min-h-[92px] border-line p-2', i % 7 !== 6 && 'border-r', i < 35 && 'border-b', !inMonth && 'bg-subtle/60')}>
               <div className={cx('mb-1 grid h-5 w-5 place-items-center rounded-full text-[11.5px]', d === t ? 'bg-accent font-semibold text-accent-ink' : inMonth ? 'text-muted' : 'text-faint')}>{parseISODate(d).getDate()}</div>
               <div className="grid gap-0.5">
                 {list.slice(0, 3).map((it) => (
-                  <button key={it.id} onClick={it.onClick} title={it.label} className={cx('flex min-w-0 items-center gap-1 truncate rounded px-1 py-0.5 text-left text-[11.5px] hover:bg-hover', it.muted && 'text-faint line-through')}>
+                  <button key={it.id} onClick={it.onClick} title={it.label} className={cx('studio-segment flex min-w-0 items-center gap-1.5 truncate rounded-md px-1.5 py-1 text-left text-[12px] hover:bg-hover', it.muted && 'text-faint line-through')}>
                     <span className="h-1.5 w-1.5 shrink-0 rounded-full" style={{ background: it.color ?? 'var(--c-accent)' }} /><span className="truncate">{it.label}</span>
                   </button>
                 ))}

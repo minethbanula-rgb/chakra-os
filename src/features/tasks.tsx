@@ -100,14 +100,14 @@ export function TaskRow({ task, showProject = true, showAssignee = true }: { tas
       <div role="button" tabIndex={0} onClick={() => dx === 0 && openTask(task.id)} onKeyDown={(e) => e.key === 'Enter' && openTask(task.id)}
         onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={onPointerUp} onPointerCancel={onPointerUp}
         style={{ transform: dx ? `translateX(${dx}px)` : undefined, background: dx ? 'var(--c-elevated)' : undefined, touchAction: 'pan-y' }}
-        className="group relative flex min-h-14 cursor-pointer items-center gap-3 px-4 py-2.5 transition-colors hover:bg-hover">
+        className="studio-row group relative flex min-h-[62px] cursor-pointer items-center gap-3.5 px-4 py-3 hover:bg-hover">
         <Checkbox checked={done} label={done ? `Reopen ${task.title}` : `Complete ${task.title}`} onChange={(v) => (v ? completeWithToast(task) : setTaskStatus(task.id, 'To do'))} />
         <div className="min-w-0 flex-1">
-          <div className={cx('truncate text-sm', done && 'text-faint line-through')}>
+          <div className={cx('break-words text-sm font-medium', done && 'text-faint line-through')}>
             {task.priority === 'High' && !done && <span className="mr-1.5 inline-block h-2 w-2 rounded-full bg-bad align-middle" title="High priority" />}
             {task.title}
           </div>
-          <div className="mt-0.5 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-xs text-muted">
+          <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted">
             {showProject && <span className="truncate">{project?.name ?? 'No project'}</span>}
             {!done && <DueLabel task={task} />}
             {checklist.length > 0 && <span className="inline-flex items-center gap-1"><ListChecks size={12} />{checklist.filter((c) => c.done).length}/{checklist.length}</span>}

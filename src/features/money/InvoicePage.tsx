@@ -50,7 +50,7 @@ export function InvoicePage() {
         <Link to="/money/invoices" className="mb-3 inline-flex items-center gap-1 text-[13px] text-muted hover:text-ink"><ArrowLeft size={14} />Invoices</Link>
         <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-3">
-            <h1 className="text-[26px] font-semibold tracking-tight">{inv.number}</h1>
+            <h1 className="text-[29px] font-semibold tracking-tight">{inv.number}</h1>
             <StatusBadge status={status} />
           </div>
           <div className="flex flex-wrap gap-2">

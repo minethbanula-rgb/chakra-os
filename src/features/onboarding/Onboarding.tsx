@@ -74,7 +74,7 @@ export function Onboarding() {
   };
 
   const option = (key: typeof start, icon: React.ReactNode, title: string, text: string) => (
-    <button type="button" onClick={() => setStart(key)} className={cx('flex items-start gap-3 rounded-xl border p-4 text-left transition-colors', start === key ? 'border-accent/60 bg-accent-soft' : 'border-line bg-subtle hover:border-line-strong')}>
+    <button type="button" onClick={() => setStart(key)} className={cx('studio-interactive-card flex items-start gap-3 rounded-xl border p-4 text-left', start === key ? 'border-accent/60 bg-accent-soft' : 'border-line bg-subtle hover:border-line-strong')}>
       <span className={cx('mt-0.5', start === key ? 'text-accent' : 'text-faint')}>{icon}</span>
       <span><span className="block text-sm font-medium">{title}</span><span className="block text-[13px] text-muted">{text}</span></span>
     </button>
@@ -83,7 +83,7 @@ export function Onboarding() {
   return (
     <div className="grid min-h-dvh place-items-center bg-bg px-4 py-10">
       <div className="anim-pop w-full max-w-lg">
-        <div className="mb-6 flex items-center gap-3"><AppMark size={40} letter={BUILD_APP_NAME} /><div><h1 className="text-xl font-semibold">Welcome to {BUILD_APP_NAME}</h1><p className="text-[13px] text-muted">Set up your studio in under a minute.</p></div></div>
+        <div className="mb-6 flex items-center gap-3"><AppMark size={40} letter={BUILD_APP_NAME} /><div><h1 className="text-[26px] font-semibold tracking-tight">Welcome to {BUILD_APP_NAME}</h1><p className="text-[13px] text-muted">Set up your studio in under a minute.</p></div></div>
         {v1Local && (
           <div className="glass mb-4 flex flex-wrap items-center gap-3 rounded-2xl p-4">
             <div className="min-w-0 flex-1 text-[13px]">
@@ -93,7 +93,7 @@ export function Onboarding() {
             <Button variant="primary" disabled={busy} onClick={async () => { setBusy(true); await importJson(v1Local); setBusy(false); }}>Import my v1 data</Button>
           </div>
         )}
-        <div className="glass grid gap-4 rounded-2xl p-5">
+        <div className="studio-card glass grid gap-5 rounded-2xl p-6">
           {start !== 'sample' && start !== 'import' && (
             <div className="grid gap-3 sm:grid-cols-2">
               <div className="flex items-center gap-3 sm:col-span-2">

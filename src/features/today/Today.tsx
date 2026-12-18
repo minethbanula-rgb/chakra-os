@@ -52,8 +52,8 @@ export function Today() {
         <div className="flex flex-wrap items-end justify-between gap-4">
           <div className="min-w-0">
             <p className="text-[13px] text-faint">{parseISODate(today()).toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' })}</p>
-            <h1 className="mt-1 text-[22px] font-semibold leading-tight tracking-[-0.022em]">{greeting()}{firstName ? `, ${firstName}` : ''}</h1>
-            <p className="mt-1.5 text-[13.5px] text-muted">{summary}</p>
+            <h1 className="mt-1.5 text-[30px] font-semibold leading-tight tracking-[-0.04em]">{greeting()}{firstName ? `, ${firstName}` : ''}</h1>
+            <p className="mt-2 text-[14px] text-muted">{summary}</p>
           </div>
           {meId && <Segmented value={scope} onChange={setScope} options={[{ value: 'mine', label: 'My work' }, { value: 'all', label: 'Everyone' }]} />}
         </div>
@@ -86,7 +86,7 @@ export function Today() {
             <Panel icon={<Hourglass />} title="Sitting too long" sub="Past or close to their stage limit" action={<Link to="/shelf" className="text-[13px] text-accent hover:underline">All</Link>}>
               <div className="divide-y divide-line">
                 {shelved.slice(0, 5).map(({ p, days, limit, state }) => (
-                  <Link key={p.id} to={`/work/p/${p.id}`} className="flex items-center gap-3 px-4 py-2.5 text-[13px] hover:bg-subtle">
+                  <Link key={p.id} to={`/work/p/${p.id}`} className="flex items-center gap-3 studio-row px-4 py-3 text-[13.5px] hover:bg-subtle">
                     <span className={cx('h-2 w-2 shrink-0 rounded-full', state === 'over' ? 'bg-bad' : 'bg-warn')} />
                     <span className="min-w-0 flex-1"><span className="block truncate">{p.name}</span><span className="block truncate text-xs text-faint">{stageLabel(prefs, p.stage)} for {days} days</span></span>
                     <span className={cx('tabular shrink-0 text-xs font-medium', state === 'over' ? 'text-bad' : 'text-warn')}>{days}/{limit}d</span>
@@ -104,7 +104,7 @@ export function Today() {
             {alerts.length > 0 && (
               <div className="divide-y divide-line border-t border-line">
                 {alerts.map((a) => (
-                  <Link key={a.id + a.text} to={a.href} className="flex items-center gap-3 px-4 py-2.5 text-[13px] hover:bg-subtle">
+                  <Link key={a.id + a.text} to={a.href} className="flex items-center gap-3 studio-row px-4 py-3 text-[13.5px] hover:bg-subtle">
                     {a.tone === 'danger' ? <AlertTriangle size={15} className="shrink-0 text-bad" /> : a.tone === 'warning' ? <CircleDollarSign size={15} className="shrink-0 text-warn" /> : <RefreshCw size={15} className="shrink-0 text-info" />}
                     <span className="min-w-0 flex-1">{a.text}</span>
                   </Link>
@@ -198,7 +198,7 @@ function RhythmCards() {
   return (
     <>
       {showReview && (
-        <div className="glass rounded-2xl p-4">
+        <div className="studio-card glass rounded-2xl p-5">
           <div className="mb-2 flex items-center gap-2 font-semibold text-accent"><Sparkles size={16} />Weekly review</div>
           <ul className="grid gap-1 text-[13px]">
             <li>{doneThisWeek} task{doneThisWeek === 1 ? '' : 's'} completed this week</li>
@@ -212,7 +212,7 @@ function RhythmCards() {
         </div>
       )}
       {showClose && (
-        <div className="glass rounded-2xl p-4">
+        <div className="studio-card glass rounded-2xl p-5">
           <div className="mb-2 flex items-center gap-2 font-semibold"><CalendarCheck2 size={16} className="text-accent" />Close last cycle</div>
           <p className="text-[13px] text-muted">A new cycle started {formatDate(r.start)}. Check {unpaid ? <b className="text-bad">{unpaid} overdue invoice{unpaid === 1 ? '' : 's'}</b> : 'invoices'}, review expenses, then export the report for your accountant.</p>
           <div className="mt-3 flex gap-2">

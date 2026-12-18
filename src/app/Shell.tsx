@@ -94,10 +94,10 @@ function NavItem({ to, label, icon: Icon, active, badge, badgeTone, collapsed, c
     <div>
       <div className="relative">
         <Link to={to} aria-current={active ? 'page' : undefined} title={collapsed ? label : undefined}
-          className={cx('flex h-9 items-center gap-2.5 rounded-lg px-2.5 text-[13.5px] transition-colors',
+          className={cx('studio-nav-entry flex h-10 items-center gap-3 rounded-lg px-3 text-[14px]',
             collapsed && 'justify-center px-0',
-            active ? 'bg-panel font-medium text-ink shadow-[0_1px_2px_rgb(0_0_0/0.06),0_0_0_1px_var(--c-line)]' : 'text-muted hover:bg-hover hover:text-ink')}>
-          <Icon size={17} strokeWidth={1.8} className={cx('shrink-0', active ? 'text-ink' : 'text-faint')} />
+            active ? 'bg-panel font-semibold text-ink' : 'text-muted hover:bg-hover hover:text-ink')}>
+          <Icon size={17} strokeWidth={1.8} className={cx('shrink-0', active ? 'text-ink' : 'text-muted')} />
           {!collapsed && <span className="min-w-0 flex-1 truncate">{label}</span>}
           {!collapsed && children && <span className="w-4" />}
           {!collapsed && !!badge && <span className={cx('tabular grid h-[18px] min-w-[18px] place-items-center rounded-md px-1 text-[11px] font-semibold text-white', badgeTone === 'warn' ? 'bg-warn' : 'bg-bad')}>{badge}</span>}
@@ -140,8 +140,8 @@ function Sidebar({ collapsed, setCollapsed }: { collapsed: boolean; setCollapsed
   const name = me?.name || ws.ownerName || 'You';
 
   return (
-    <aside className={cx('no-print hidden shrink-0 flex-col border-r border-line bg-sidebar transition-[width] duration-200 md:flex', collapsed ? 'w-[68px]' : 'w-[232px]')}>
-      <div className={cx('flex items-center gap-2.5 px-3 pb-4 pt-4', collapsed && 'flex-col px-2')}>
+    <aside className={cx('studio-sidebar no-print hidden shrink-0 flex-col border-r border-line bg-sidebar transition-[width] duration-300 ease-out md:flex', collapsed ? 'w-[68px]' : 'w-[232px]')}>
+      <div className={cx('flex items-center gap-3 px-4 pb-5 pt-5', collapsed && 'flex-col px-2')}>
         <Link to="/" className="flex min-w-0 flex-1 items-center gap-2.5">
           <BrandMark size={30} />
           {!collapsed && <span className="truncate text-[14.5px] font-semibold">{ws.name}</span>}
@@ -151,7 +151,7 @@ function Sidebar({ collapsed, setCollapsed }: { collapsed: boolean; setCollapsed
         </button>
       </div>
 
-      <nav aria-label="Sidebar" className="grid gap-0.5 px-2.5">
+      <nav aria-label="Sidebar" className="grid gap-1 px-3">
         <NavItem to="/" label="Today" icon={Home} active={pathname === '/'} badge={overdue} collapsed={collapsed} />
         <NavItem to="/work" label={L.projects} icon={FolderKanban} active={pathname === '/work' || pathname.startsWith('/work/p/') || pathname === '/shelf'} collapsed={collapsed} />
         <NavItem to="/work/tasks" label={L.tasks} icon={CheckSquare} active={pathname === '/work/tasks' || pathname === '/calendar'} collapsed={collapsed} />
@@ -159,11 +159,11 @@ function Sidebar({ collapsed, setCollapsed }: { collapsed: boolean; setCollapsed
         {money && <NavItem to="/money" label="Money" icon={Wallet} active={pathname.startsWith('/money')} collapsed={collapsed} />}
       </nav>
 
-      <div className="mt-auto grid gap-0.5 px-2.5 pb-2">
+      <div className="mt-auto grid gap-1 px-3 pb-3">
         <NavItem to="/settings" label="Settings" icon={Settings} active={pathname.startsWith('/settings') && pathname !== '/settings/profile'} collapsed={collapsed} />
         <div className={cx('flex items-center justify-between px-2.5 pt-1', collapsed && 'flex-col gap-1 px-0')}><SyncBadge compact={collapsed} /><ThemeToggle /></div>
       </div>
-      <Link to="/settings/profile" className={cx('m-2.5 mt-1 flex items-center gap-2.5 rounded-xl p-2 hover:bg-hover', collapsed && 'justify-center p-1.5')}>
+      <Link to="/settings/profile" className={cx('m-3 mt-1 flex items-center gap-3 rounded-xl border border-line bg-panel p-2.5 hover:bg-hover', collapsed && 'justify-center p-1.5')}>
         <Avatar name={name} src={me?.avatar} size={30} />
         {!collapsed && <span className="min-w-0 flex-1"><span className="block truncate text-[13px] font-medium leading-tight">{name}</span><span className="block truncate text-[11.5px] text-faint">{me?.email || ws.email || 'Your profile'}</span></span>}
       </Link>
@@ -208,7 +208,7 @@ function TopBar() {
   const { pathname } = useLocation();
   const prefs = usePrefs();
   return (
-    <header className="no-print hidden h-14 shrink-0 items-center gap-3 border-b border-line px-6 md:flex">
+    <header className="no-print hidden h-16 shrink-0 items-center gap-3 border-b border-line bg-panel px-6 md:flex">
       <button aria-label="Back" onClick={() => (pathname === '/' ? undefined : nav(-1))} disabled={pathname === '/'} className="grid h-8 w-8 place-items-center rounded-lg text-muted hover:bg-hover hover:text-ink disabled:opacity-40"><ArrowLeft size={17} /></button>
       <nav aria-label="Breadcrumb" className="flex min-w-0 items-center gap-1.5 text-[13.5px]">
         {crumbs.map((c, i) => (
@@ -221,7 +221,7 @@ function TopBar() {
           </React.Fragment>
         ))}
       </nav>
-      <button onClick={() => useUI.setState({ palette: true })} className="ml-auto flex h-9 w-full max-w-[260px] items-center gap-2 rounded-lg bg-subtle px-3 text-[13px] text-faint ring-1 ring-inset ring-line transition-colors hover:ring-line-strong">
+      <button onClick={() => useUI.setState({ palette: true })} className="studio-field ml-auto flex h-10 w-full max-w-[260px] items-center gap-2.5 rounded-lg bg-subtle px-3.5 text-[13px] text-muted ring-1 ring-inset ring-line transition-colors hover:ring-line-strong">
         <Search size={15} />Search<kbd className="ml-auto rounded border border-line bg-panel px-1.5 font-sans text-[10.5px]">⌘K</kbd>
       </button>
       <Button variant="primary" size="sm" onClick={() => openQuickAdd()}><Plus size={15} />Create {prefs.labels.task.toLowerCase()}</Button>
@@ -238,10 +238,19 @@ export function Shell() {
   const me = useRecord('members', useMeId());
   const loc = useLocation();
   const mainRef = React.useRef<HTMLElement>(null);
+  const contentRef = React.useRef<HTMLDivElement>(null);
   const money = useMoneyVisible();
   const [collapsed, setCollapsedState] = React.useState(() => localStorage.getItem('chakra-sidebar') === 'collapsed');
   const setCollapsed = (v: boolean) => { setCollapsedState(v); localStorage.setItem('chakra-sidebar', v ? 'collapsed' : 'open'); };
-  React.useEffect(() => { mainRef.current?.focus({ preventScroll: true }); mainRef.current?.scrollTo(0, 0); window.scrollTo(0, 0); }, [loc.pathname]);
+  React.useEffect(() => {
+    mainRef.current?.focus({ preventScroll: true });
+    mainRef.current?.scrollTo(0, 0);
+    window.scrollTo(0, 0);
+    const content = contentRef.current;
+    if (!content || typeof content.animate !== 'function' || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const animation = content.animate([{ opacity: .72, transform: 'translateY(7px)' }, { opacity: 1, transform: 'translateY(0)' }], { duration: 250, easing: 'cubic-bezier(.22, 1, .36, 1)' });
+    return () => animation.cancel();
+  }, [loc.pathname]);
   const name = me?.name || ws.ownerName || ws.name;
   const tabs: { to: string; label: string; icon: LucideIcon; end?: boolean }[] = [
     { to: '/', label: 'Today', icon: Home, end: true },
@@ -251,8 +260,8 @@ export function Shell() {
   ];
 
   return (
-    <div className="min-h-dvh md:h-dvh md:p-3">
-      <div className="md:flex md:h-full md:overflow-hidden md:rounded-[18px] md:border md:border-line md:bg-panel md:shadow-frame">
+    <div className="min-h-dvh md:h-dvh md:p-3 xl:p-4">
+      <div className="md:flex md:h-full md:overflow-hidden md:rounded-[24px] md:border md:border-line md:bg-panel md:shadow-frame">
         <Sidebar collapsed={collapsed} setCollapsed={setCollapsed} />
 
         <div className="flex min-w-0 flex-1 flex-col bg-panel">
@@ -265,8 +274,8 @@ export function Shell() {
             <button aria-label="Search" onClick={() => useUI.setState({ palette: true })} className="grid h-10 w-10 place-items-center rounded-lg text-muted hover:bg-hover"><Search size={19} /></button>
             <NavLink to="/settings/profile" aria-label="Your profile"><Avatar name={name} src={me?.avatar} size={30} /></NavLink>
           </header>
-          <main ref={mainRef} tabIndex={-1} className="scroll-thin w-full min-w-0 flex-1 px-4 pb-28 pt-5 outline-none md:overflow-y-auto md:px-8 md:pb-12 md:pt-7">
-            <div className="mx-auto max-w-[1240px]"><Outlet /></div>
+          <main ref={mainRef} tabIndex={-1} className="studio-canvas scroll-thin w-full min-w-0 flex-1 px-4 pb-28 pt-6 outline-none md:overflow-y-auto md:px-8 md:pb-12 md:pt-8">
+            <div ref={contentRef} className="mx-auto max-w-[1240px]"><Outlet /></div>
           </main>
         </div>
       </div>
