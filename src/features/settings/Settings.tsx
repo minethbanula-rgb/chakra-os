@@ -4,7 +4,7 @@ import { Building2, Camera, CircleUser, DatabaseBackup, Download, LayoutTemplate
 import type { Role, Snapshot, Template, TemplateItem, Member } from '@/data/types';
 import { ROLES, PRIORITIES } from '@/data/types';
 import { useLive, useMeId, useWorkspace, useTables } from '@/data/hooks';
-import { createRecord, removeRecord, replaceSnapshot, restoreRecord, setMe, snapshot, updateRecord, updateWorkspace, useStore } from '@/data/store';
+import { createRecord, defaultWorkspace, emptyTables, removeRecord, replaceSnapshot, restoreRecord, setMe, snapshot, updateRecord, updateWorkspace, useStore } from '@/data/store';
 import { importV1, isV1 } from '@/data/importV1';
 import { sampleSnapshot } from '@/data/sample';
 import { formatDate } from '@/lib/dates';
@@ -13,6 +13,8 @@ import { Avatar, Badge, Button, EmptyState, Field, IconButton, InlineInput, Inpu
 import { CloudPanel } from './CloudPanel';
 import { AppMark } from '@/components/Brand';
 import { Customize } from './Customize';
+import { AboutButton } from './About';
+import { APP_VERSION } from '@/lib/version';
 import { usePrefs } from '@/data/hooks';
 import { readAvatarFile, readImageFile } from '@/components/SiteIcon';
 
@@ -25,7 +27,7 @@ export function Settings() {
   const prefs = usePrefs();
   return (
     <>
-      <PageHeader title="Settings" sub="Your studio's details, how the app looks and the words it uses, your team and your data." />
+      <PageHeader title="Settings" sub="Your studio's details, how the app looks and the words it uses, your team and your data." action={<AboutButton />} />
       <div className="-mx-4 mb-5 flex gap-6 overflow-x-auto border-b border-line px-4 md:mx-0 md:px-0">
         {TABS.filter(([k]) => k !== 'templates' || prefs.modules.templates).map(([k, label]) => (
           <NavLink key={k} to={k === 'studio' ? '/settings' : `/settings/${k}`} end className={() => cx('relative h-10 shrink-0 px-1 text-sm font-medium', tab === k ? 'text-ink after:absolute after:inset-x-0 after:-bottom-px after:h-0.5 after:bg-accent' : 'text-muted hover:text-ink')}>{label}</NavLink>
@@ -115,7 +117,7 @@ function Team() {
                 <div className="text-xs text-muted">{[m.title, m.email].filter(Boolean).join(' · ') || 'No email'}</div>
               </div>
               <Select aria-label="Role" value={m.role} disabled={m.role === 'owner' && owners === 1} onChange={(e) => updateRecord('members', m.id, { role: e.target.value as Role })} options={ROLES.map((r) => ({ value: r, label: r[0].toUpperCase() + r.slice(1) }))} className="!h-9 !w-32" />
-              {m.id !== meId && <Button size="sm" variant="ghost" onClick={() => setMe(m.id)} title="Use this person for My work on Today">This is me</Button>}
+              {!cloud && m.id !== meId && <Button size="sm" variant="ghost" onClick={() => setMe(m.id)} title="Use this person for My work on Today">This is me</Button>}
               <IconButton label="Remove" disabled={m.role === 'owner' && owners === 1} onClick={() => { removeRecord('members', m.id, `Remove ${m.name}`); toast(`${m.name} removed`, { undo: true }); }}><Trash2 size={15} /></IconButton>
             </div>
           ))}
@@ -284,7 +286,7 @@ function Data() {
   const confirm = useConfirm();
   const nav = useNavigate();
   const download = () => {
-    const blob = new Blob([JSON.stringify(snapshot(), null, 2)], { type: 'application/json' });
+    const blob = new Blob([JSON.stringify({ ...snapshot(), appVersion: APP_VERSION, exportedAt: new Date().toISOString() }, null, 2)], { type: 'application/json' });
     const a = document.createElement('a');
     a.href = URL.createObjectURL(blob);
     a.download = `studio-backup-${new Date().toISOString().slice(0, 10)}.json`;
@@ -298,8 +300,12 @@ function Data() {
       if (isV1(json)) {
         const { snapshot: snap, report } = importV1(json);
         confirm.ask('Import v1 backup?', `Replaces everything here with ${report.counts.projects} projects, ${report.counts.tasks} tasks, ${report.counts.clients} clients, ${report.counts.invoices} invoices and ${report.counts.transactions} income/expense entries (income ${formatMoney(report.incomeMinor, snap.workspace.currency)}, expenses ${formatMoney(report.expenseMinor, snap.workspace.currency)}). ${report.warnings.join(' ')}`, 'Replace and import', async () => { await replaceSnapshot(snap); toast('v1 backup imported'); nav('/'); });
-      } else if ((json as Snapshot).schema === 2) {
-        confirm.ask('Restore backup?', 'Replaces everything here with the backup file.', 'Replace and restore', async () => { await replaceSnapshot(json as Snapshot); toast('Backup restored'); nav('/'); });
+      } else if ((json as Snapshot).schema === 2 && json.workspace && typeof json.workspace === 'object' && json.tables && typeof json.tables === 'object') {
+        const raw = json as Snapshot & { appVersion?: string };
+        // Rebuild a clean snapshot so a partial or older file can't leave missing tables behind.
+        const snap: Snapshot = { schema: 2, workspace: { ...defaultWorkspace(), ...raw.workspace }, tables: { ...emptyTables(), ...raw.tables }, meId: raw.meId ?? null };
+        const n = (c: keyof Snapshot['tables']) => Object.values(snap.tables[c] ?? {}).filter((r) => !(r as { deletedAt?: string | null }).deletedAt).length;
+        confirm.ask('Restore backup?', `Replaces everything here with the backup${raw.appVersion ? ` from version ${raw.appVersion}` : ''}: ${n('projects')} projects, ${n('tasks')} tasks, ${n('clients')} clients and ${n('invoices')} invoices. Download a backup of the current data first if you want to keep it.`, 'Replace and restore', async () => { await replaceSnapshot(snap); toast('Backup restored'); nav('/'); });
       } else toast('That file is not a backup from this app', { tone: 'danger' });
     } catch {
       toast('Could not read that file', { tone: 'danger' });
