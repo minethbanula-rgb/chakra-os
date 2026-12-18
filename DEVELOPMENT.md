@@ -57,11 +57,24 @@ The pre-release tag sets the channel shown in About: `-dev.N` → Developer Prev
 
 | Risk | Where | Fixed in |
 | --- | --- | --- |
-| Invoice numbers are picked in the browser; two people creating invoices at once can get the same number | `lib/domain.ts nextInvoiceNumber` | Alpha 4 (server transaction) |
+| Invoice numbers are picked in the browser; two people creating invoices at once can get the same number | `lib/domain.ts nextInvoiceNumber` | Alpha 4 (Firestore transaction on a counter, enforced by rules) |
 | Every save writes the whole record (last writer wins, no conflict detection); undo can overwrite a teammate's newer edit | `data/cloud.ts saveRecords`, `store.undo` | Alpha 2 |
 | Role changes, removals and invitations are synced best-effort from the browser after the member record is saved | `cloud.ts syncPeople` | Alpha 3 |
 | Rules allow removing or demoting the last owner; invitations never expire | `firestore.rules` | Alpha 3 |
 | Any member can write any field of projects, tasks, clients and activity | `firestore.rules` | Alpha 3 |
 | The client portal copy is only refreshed while an owner/admin has the app open | `cloud.ts publishPortals` | Beta 2 |
-| Images (logos, avatars, project pictures) are stored as data URLs inside Firestore documents (1 MB document limit) | settings, members, projects | Beta 2 (Storage) |
-| Cloud Functions, Storage and scheduled jobs need Firebase's paid Blaze plan | — | Before Alpha 2 |
+| Images (logos, avatars, project pictures) are stored as data URLs inside Firestore documents (1 MB document limit) | settings, members, projects | Kept small and compressed; files are linked (Google Drive etc.), see Zero-cost plan |
+
+## Zero-cost plan (decided 2026-12-18)
+
+StudioOS stays on Firebase's free **Spark** plan. No Cloud Functions and no Firebase Storage (both need Blaze).
+
+| Need | Free approach |
+| --- | --- |
+| Atomic invoice numbers, payments, role changes, removals | Firestore **transactions** from the app, with `firestore.rules` checking every field (counter goes up by exactly one, number matches, last owner can't be removed). Rules are the server-side guard. |
+| Sending email on demand (invites, invoices) | A small **Cloudflare Worker** (free plan) that verifies the Firebase ID token, checks the role in Firestore and calls Resend. The Resend key lives only in the Worker's secrets. |
+| Scheduled reminders and digests | **Cloudflare Worker Cron Trigger** (or a scheduled GitHub Actions workflow as a fallback), working in the studio's timezone. Runs with every app closed. |
+| Email | **Resend free**: 100 emails/day, 3,000/month, one verified domain. Sending pauses (no charge) if the cap is hit. |
+| File uploads | No native uploads. Deliverables and design files are **linked** (Google Drive, Dropbox, Figma); logos and avatars stay as small compressed images. |
+| Windows app and updates | Electron + electron-builder, updates via **GitHub Releases**. Unsigned builds show a SmartScreen warning; code signing has a cost and is decided before Stable. |
+| Error monitoring | Sentry free developer plan, no client data in events. |
