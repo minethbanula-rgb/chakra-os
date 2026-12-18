@@ -75,12 +75,12 @@ test('client portal shows milestones but no money', async ({ page, context }) =>
   await sampleStudio(page);
   await page.goto('./#/clients');
   await page.getByRole('button', { name: /Nova Labs/ }).click();
-  await page.getByRole('button', { name: 'Create portal link' }).click();
+  await page.getByRole('button', { name: 'Preview client portal' }).click();
   const url = await page.getByLabel('Portal link').inputValue();
   await page.waitForTimeout(400); // local mode saves are debounced
   const portal = await context.newPage();
   await portal.goto(url);
-  await expect(portal.getByText('Project updates for Nova Labs')).toBeVisible();
+  await expect(portal.getByRole('heading', { name: 'Project updates for Nova Labs' })).toBeVisible();
   await expect(portal.getByText('Final identity approved')).toBeVisible();
   await expect(portal.getByText(/INV-|\$/)).toHaveCount(0);
 });
@@ -114,7 +114,7 @@ test('shelf time: moving a project resets its stage clock', async ({ page, isMob
   test.skip(isMobile, 'stage select lives on the desktop project header');
   await sampleStudio(page);
   await page.goto('./#/work');
-  await page.getByRole('link', { name: /sitting too long/ }).click();
+  await page.getByRole('link', { name: /need attention/ }).click();
   await page.getByRole('row', { name: /Lumi website/ }).click();
   await expect(page.getByText('· limit 5')).toBeVisible();
   await page.getByLabel('Stage').selectOption('Delivered');
@@ -154,4 +154,24 @@ test('projects can have a small picture', async ({ page, isMobile }) => {
   await expect(page.getByText('Picture updated')).toBeVisible();
   await page.goto('./#/work?pview=board');
   await expect(page.getByRole('link', { name: 'Lumi website' }).locator('img')).toHaveAttribute('src', /^data:image\/png/);
+});
+
+
+test('project board create action preselects the target stage', async ({ page, isMobile }) => {
+  test.skip(isMobile, 'board columns are tested at desktop width');
+  await sampleStudio(page);
+  await page.goto('./#/work?pview=board');
+  await page.getByRole('button', { name: 'New project in Lead' }).click();
+  await expect(page.getByRole('dialog').getByLabel('Stage', { exact: true })).toHaveValue('Lead');
+  await page.getByRole('dialog').getByLabel('Project name').fill('Stage test');
+  await page.getByRole('dialog').getByRole('button', { name: 'Create project' }).click();
+  await expect(page.getByLabel('Stage', { exact: true })).toHaveValue('Lead');
+});
+
+test('invoice search matches client name', async ({ page }) => {
+  await sampleStudio(page);
+  await page.goto('./#/money/invoices');
+  await page.getByRole('textbox', { name: 'Search invoices' }).fill('Lumi');
+  await expect(page.getByRole('link', { name: /INV-\d{4}-002/ })).toBeVisible();
+  await expect(page.getByRole('link', { name: /INV-\d{4}-001/ })).toHaveCount(0);
 });
