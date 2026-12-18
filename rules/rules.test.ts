@@ -184,3 +184,17 @@ describe('user index', () => {
     await assertFails(getDoc(doc(stranger(), 'users', 'member')));
   });
 });
+
+describe('field-level saves', () => {
+  it('two members editing different fields of one task keep both edits', async () => {
+    await env.withSecurityRulesDisabled(async (ctx) => {
+      await setDoc(doc(ctx.firestore(), 'workspaces', WS, 'tasks', 't1'), rec('t1', { title: 'Brief', status: 'Todo', assignee: null }));
+    });
+    const a = doc(member(), 'workspaces', WS, 'tasks', 't1');
+    const b = doc(admin(), 'workspaces', WS, 'tasks', 't1');
+    await assertSucceeds(setDoc(a, { status: 'Done', updatedAt: now }, { mergeFields: ['status', 'updatedAt'] }));
+    await assertSucceeds(setDoc(b, { assignee: 'm-admin', updatedAt: now }, { mergeFields: ['assignee', 'updatedAt'] }));
+    const snap = await getDoc(doc(owner(), 'workspaces', WS, 'tasks', 't1'));
+    if (snap.data()?.status !== 'Done' || snap.data()?.assignee !== 'm-admin' || snap.data()?.title !== 'Brief') throw new Error(`lost an edit: ${JSON.stringify(snap.data())}`);
+  });
+});

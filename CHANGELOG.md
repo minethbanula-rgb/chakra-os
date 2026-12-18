@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased (4.0 Alpha 2, in progress)
+
+- **Cloud saves are field-level.** Editing a task or project now sends only the fields that changed, so two people editing different fields of the same record no longer overwrite each other (same field: last writer wins). New records and portal links still write the whole document.
+
 ## 4.0.0-alpha.1 — 2026-12-18 (Alpha)
 
 First 4.0 test release: core stability and product foundation.

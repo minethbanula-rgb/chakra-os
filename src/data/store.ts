@@ -128,7 +128,7 @@ function writeRecords(changes: Change[]) {
     return { tables };
   });
   const b = get().backend;
-  if (b) void persist(() => b.saveRecords(changes.map((c) => ({ col: c.col, rec: c.after }))));
+  if (b) void persist(() => b.saveRecords(changes.map((c) => ({ col: c.col, rec: c.after, before: c.before }))));
 }
 
 function record(changes: Change[], label?: string) {
