@@ -1,4 +1,4 @@
-# Studio OS v3
+# StudioOS v3
 
 Live app: https://minethbanula-rgb.github.io/chakra-os/
 
@@ -81,7 +81,7 @@ Rules the code follows:
 
 ## Branding, PDFs and icons
 
-- **Logo**: upload one on the welcome screen or in Settings → Studio (PNG, JPG, SVG or WebP, under 400 KB). It appears in the top bar, on invoices, in PDFs and on the client portal. Without one, a mark with your studio's initial in its brand colour is used.
+- **Logo**: upload one on the welcome screen or in Settings → Studio (PNG, JPG, SVG or WebP, under 400 KB). It appears in the top bar, on invoices, in PDFs and on the client portal. Without one, the monochrome StudioOS product mark is used.
 - **PDF export**: invoices (Download PDF on the invoice, or the icon in the invoice list) and reports (Money → Reports → Export PDF) download as real A4 PDF files built in the browser with jsPDF, which loads only when you export.
 - **Website icons**: subscriptions and clients show their website's favicon automatically (Google's favicon service, then DuckDuckGo, then the site itself), with the first letter as a fallback. A subscription can also have an uploaded logo.
 
