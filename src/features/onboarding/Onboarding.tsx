@@ -74,7 +74,7 @@ export function Onboarding() {
   };
 
   const option = (key: typeof start, icon: React.ReactNode, title: string, text: string) => (
-    <button type="button" onClick={() => setStart(key)} className={cx('flex items-start gap-3 rounded-xl border p-4 text-left transition-colors', start === key ? 'border-accent/60 bg-accent-soft' : 'border-line bg-subtle hover:border-line-strong')}>
+    <button type="button" aria-pressed={start === key} onClick={() => setStart(key)} className={cx('flex items-start gap-3 rounded-xl border p-4 text-left transition-colors', start === key ? 'border-accent/60 bg-accent-soft' : 'border-line bg-subtle hover:border-line-strong')}>
       <span className={cx('mt-0.5', start === key ? 'text-accent' : 'text-faint')}>{icon}</span>
       <span><span className="block text-sm font-medium">{title}</span><span className="block text-[13px] text-muted">{text}</span></span>
     </button>
@@ -83,7 +83,7 @@ export function Onboarding() {
   return (
     <div className="grid min-h-dvh place-items-center bg-bg px-4 py-10">
       <div className="anim-pop w-full max-w-lg">
-        <div className="mb-6 flex items-center gap-3"><AppMark size={40} letter={BUILD_APP_NAME} /><div><h1 className="text-xl font-semibold">Welcome to {BUILD_APP_NAME}</h1><p className="text-[13px] text-muted">Set up your studio in under a minute.</p></div></div>
+        <div className="mb-6 flex items-center gap-3"><AppMark size={40} letter={BUILD_APP_NAME} /><div><h1 className="text-xl font-semibold">Welcome to {BUILD_APP_NAME}</h1><p className="text-[14px] text-muted">Choose how you want to get started.</p></div></div>
         {v1Local && (
           <div className="glass mb-4 flex flex-wrap items-center gap-3 rounded-2xl p-4">
             <div className="min-w-0 flex-1 text-[13px]">
@@ -93,9 +93,14 @@ export function Onboarding() {
             <Button variant="primary" disabled={busy} onClick={async () => { setBusy(true); await importJson(v1Local); setBusy(false); }}>Import my v1 data</Button>
           </div>
         )}
-        <div className="glass grid gap-4 rounded-2xl p-5">
+        <div className="glass grid gap-4 rounded-2xl p-6">
+          <div className="grid gap-2">
+            {option('empty', <Square size={18} />, 'Start fresh', 'Empty studio with project templates ready.')}
+            {option('sample', <Sparkles size={18} />, 'Explore a sample studio', 'Fictional clients, projects and invoices. Erase it any time in Settings.')}
+            {option('import', <FileUp size={18} />, 'Import from v1 or a backup', 'Use the JSON file from “Back Up Workspace” in the old app.')}
+          </div>
           {start !== 'sample' && start !== 'import' && (
-            <div className="grid gap-3 sm:grid-cols-2">
+            <div className="grid gap-3 border-t border-line pt-4 sm:grid-cols-2">
               <div className="flex items-center gap-3 sm:col-span-2">
                 <button type="button" onClick={() => logoRef.current?.click()} className="grid h-14 w-14 shrink-0 place-items-center overflow-hidden rounded-xl border border-dashed border-line-strong text-faint hover:border-muted hover:text-muted" aria-label="Upload logo">
                   {logo ? <img src={logo} alt="" className="h-full w-full object-contain p-1.5" /> : <ImagePlus size={20} />}
@@ -109,11 +114,7 @@ export function Onboarding() {
               <Field label="Month starts on day" hint="25 = reports run 25th → 24th"><Select value={f.cycle} onChange={(e) => setF({ ...f, cycle: e.target.value })} options={Array.from({ length: 31 }, (_, i) => String(i + 1))} /></Field>
             </div>
           )}
-          <div className="grid gap-2">
-            {option('empty', <Square size={18} />, 'Start fresh', 'Empty studio with project templates ready.')}
-            {option('sample', <Sparkles size={18} />, 'Explore a sample studio', 'Fictional clients, projects and invoices. Erase it any time in Settings.')}
-            {option('import', <FileUp size={18} />, 'Import from v1 or a backup', 'Use the JSON file from “Back Up Workspace” in the old app.')}
-          </div>
+
           {start === 'import' ? (
             <>
               <input ref={fileRef} type="file" accept="application/json,.json" className="hidden" onChange={(e) => onFile(e.target.files?.[0])} />
