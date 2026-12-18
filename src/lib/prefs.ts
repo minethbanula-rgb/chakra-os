@@ -1,7 +1,7 @@
 import type { Priority, Stage, TaskStatus, Workspace, WorkspacePrefs } from '@/data/types';
 
 /** Product name for this build (white-label deployments set VITE_APP_NAME). Studios can rename it in Settings. */
-export const BUILD_APP_NAME: string = (import.meta.env.VITE_APP_NAME as string | undefined) || 'Studio OS';
+export const BUILD_APP_NAME: string = (import.meta.env.VITE_APP_NAME as string | undefined) || 'StudioOS';
 
 export const ACCENTS = ['#6366f1', '#8b5cf6', '#ec4899', '#f97316', '#10b981', '#0ea5e9', '#0b0b0c'] as const;
 
@@ -30,6 +30,7 @@ export function prefsOf(ws: Pick<Workspace, 'prefs'>): WorkspacePrefs {
   return {
     ...DEFAULT_PREFS,
     ...p,
+    appName: p.appName === 'Studio OS' ? BUILD_APP_NAME : (p.appName ?? BUILD_APP_NAME),
     labels: { ...DEFAULT_PREFS.labels, ...p.labels },
     stageLabels: { ...p.stageLabels },
     hiddenStages: p.hiddenStages ?? [],
