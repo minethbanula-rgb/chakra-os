@@ -1,5 +1,18 @@
 # Changelog
 
+## 4.0.0-alpha.1 — 2026-12-18 (Alpha)
+
+First 4.0 test release: core stability and product foundation.
+
+- **About StudioOS** (Settings → About StudioOS): logo, version, release channel, maker, what the product is, where your data is stored, and a feedback link (`VITE_FEEDBACK_URL`).
+- **One version source**: the version comes from `package.json` at build time; About and backups read it. The release channel (Developer Preview, Alpha, Beta, Stable) follows the version's pre-release tag.
+- **Monochrome by default**: the default brand colour is now the theme's ink (near-black in light mode, near-white in dark) instead of indigo. Studios that picked a colour keep it; indigo is still a preset.
+- **Offline edits are no longer reported as "Not saved"** in cloud mode. A change made without a connection shows **Pending** until Firestore confirms it, **Offline** when there is no connection and nothing waiting, and **Sync failed** only when a write is actually refused.
+- **Backups** now record the app version and export time. Restore shows what the file contains before replacing anything and fills in any missing tables.
+- **Team**: "This is me" is hidden in cloud mode, where "me" is always the signed-in account.
+- **Faster start**: Money, Clients, Settings, Shelf time, Calendar and the client portal load on first visit (main bundle 581 KB → 458 KB). They are still precached for offline use.
+- Package version corrected (was 3.1.0 while the changelog said 3.2.0).
+
 ## 3.2.0 — 2026-12-10
 
 - **Simpler screens**: removed the dashboard widgets from Projects, Tasks and Today; projects show straight away (Board or List). Tasks: List, Board or Calendar.
