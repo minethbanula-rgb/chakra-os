@@ -2,6 +2,13 @@
 
 ## Unreleased (4.0 Alpha 2, in progress)
 
+### Invoice templates and preview
+- Settings → Invoices: three built-in templates (Minimal, Studio, Corporate) and your own. Editing a built-in saves a copy; the originals never change.
+- Customise typeface, accent colour, header and footer layout, table style, top bar, document title, visible columns, extra fields, business details, payment instructions, bank details, terms, signature line, signature and stamp images, footer text and page numbers.
+- Live A4 preview beside the editor, using sample data, a 40-line multi-page sample, or one of your real invoices. The preview is the same PDF you download.
+- Invoice page: Preview button with template picker and show/hide notes, bank details and terms; Print and Download from the preview.
+- Numbering format, snapshotting finalised invoices and void/correction flow are still to come (Alpha 4).
+
 - **Cloud saves are field-level.** Editing a task or project now sends only the fields that changed, so two people editing different fields of the same record no longer overwrite each other (same field: last writer wins). New records and portal links still write the whole document.
 
 - **Versioned backups.** Restore (Settings and first-run) goes through one migration path: partial files are completed, files from a newer version are refused with a clear message, and nothing is deleted.

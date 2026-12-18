@@ -40,6 +40,46 @@ export interface Workspace {
   onboarded: boolean;
   /** Customization: branding, terminology, stage labels, shelf limits, modules. Merged with defaults by prefsOf(). */
   prefs?: Partial<WorkspacePrefs>;
+  /** The studio's own invoice templates. The three built-in presets are not stored here. */
+  invoiceTemplates?: InvoiceTemplate[];
+  /** Template used for exports and emails: a custom template's id, or 'minimal' / 'studio' / 'corporate'. */
+  defaultInvoiceTemplate?: string;
+}
+
+export type InvoiceTemplateBase = 'minimal' | 'studio' | 'corporate';
+/** How an invoice looks and which extra blocks it carries. Pure presentation: amounts never come from here. */
+export interface InvoiceTemplate {
+  id: string;
+  name: string;
+  base: InvoiceTemplateBase;
+  font: 'helvetica' | 'times' | 'courier';
+  /** Hex colour for the title, rules and table heading; null follows the ink colour. */
+  accent: string | null;
+  /** split: studio left, title right · left: everything stacked left · centered. */
+  header: 'split' | 'left' | 'centered';
+  /** fill: light grey band · underline: accent line · solid: accent band with light text. */
+  tableStyle: 'fill' | 'underline' | 'solid';
+  topBar: boolean;
+  title: string;
+  showQty: boolean;
+  showRate: boolean;
+  showProject: boolean;
+  showNotes: boolean;
+  phone: string;
+  registration: string;
+  taxId: string;
+  customFields: { label: string; value: string }[];
+  bankDetails: string;
+  paymentInstructions: string;
+  terms: string;
+  /** Printed under the signature line, e.g. a name and title. */
+  signatureName: string;
+  showSignatureLine: boolean;
+  signature: string | null;
+  stamp: string | null;
+  footer: 'split' | 'centered' | 'none';
+  footerText: string;
+  showPageNumbers: boolean;
 }
 
 export interface WorkspacePrefs {

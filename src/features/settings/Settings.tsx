@@ -14,6 +14,7 @@ import { CloudPanel } from './CloudPanel';
 import { AppMark } from '@/components/Brand';
 import { Customize } from './Customize';
 import { AboutButton } from './About';
+import { InvoiceTemplates } from './InvoiceTemplates';
 import { normalizeSnapshot } from '@/data/migrate';
 import { toCsv } from '@/lib/csv';
 import { APP_VERSION } from '@/lib/version';
@@ -21,7 +22,7 @@ import { usePrefs } from '@/data/hooks';
 import { readAvatarFile, readImageFile } from '@/components/SiteIcon';
 
 const TABS = [
-  ['studio', 'Studio'], ['customize', 'Customize'], ['profile', 'Profile'], ['team', 'Team'], ['templates', 'Templates'], ['notifications', 'Notifications'], ['data', 'Data & sync'],
+  ['studio', 'Studio'], ['customize', 'Customize'], ['profile', 'Profile'], ['team', 'Team'], ['invoices', 'Invoices'], ['templates', 'Templates'], ['notifications', 'Notifications'], ['data', 'Data & sync'],
 ] as const;
 
 export function Settings() {
@@ -31,7 +32,7 @@ export function Settings() {
     <>
       <PageHeader title="Settings" sub="Your studio's details, how the app looks and the words it uses, your team and your data." action={<AboutButton />} />
       <div className="-mx-4 mb-5 flex gap-6 overflow-x-auto border-b border-line px-4 md:mx-0 md:px-0">
-        {TABS.filter(([k]) => k !== 'templates' || prefs.modules.templates).map(([k, label]) => (
+        {TABS.filter(([k]) => (k !== 'templates' || prefs.modules.templates) && (k !== 'invoices' || prefs.modules.money)).map(([k, label]) => (
           <NavLink key={k} to={k === 'studio' ? '/settings' : `/settings/${k}`} end className={() => cx('relative h-10 shrink-0 px-1 text-sm font-medium', tab === k ? 'text-ink after:absolute after:inset-x-0 after:-bottom-px after:h-0.5 after:bg-accent' : 'text-muted hover:text-ink')}>{label}</NavLink>
         ))}
       </div>
@@ -39,6 +40,7 @@ export function Settings() {
       {tab === 'customize' && <Customize />}
       {tab === 'profile' && <Profile />}
       {tab === 'team' && <Team />}
+      {tab === 'invoices' && <InvoiceTemplates />}
       {tab === 'templates' && <Templates />}
       {tab === 'notifications' && <Notifications />}
       {tab === 'data' && <Data />}

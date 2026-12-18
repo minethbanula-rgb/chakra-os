@@ -168,3 +168,21 @@ test('About StudioOS shows the version, channel and maker', async ({ page }) => 
   await expect(dialog.getByText(/Stored in this browser only/)).toBeVisible();
   await expect(dialog.getByRole('link', { name: /Send feedback/ })).toHaveAttribute('href', /github\.com/);
 });
+
+test('invoice templates: editing a built-in saves a copy, can be made default, and the invoice preview opens', async ({ page }) => {
+  await sampleStudio(page);
+  await page.goto('./#/settings/invoices');
+  await page.getByRole('button', { name: /^Corporate/ }).click();
+  await page.getByLabel('Document title').fill('Tax invoice');
+  await expect(page.getByRole('button', { name: /Corporate \(custom\)/ })).toBeVisible();
+  await page.getByRole('button', { name: /Make default/ }).click();
+  await expect(page.getByText('is now the default')).toBeVisible();
+  await page.getByRole('button', { name: 'Add field' }).click();
+  await page.getByLabel('Field name').fill('PO number');
+  await page.goto('./#/money/invoices');
+  await page.locator('a[href*="/money/invoices/"]').first().click();
+  await page.getByRole('button', { name: 'Preview' }).click();
+  const dlg = page.getByRole('dialog', { name: /Preview/ });
+  await expect(dlg).toBeVisible();
+  await expect(dlg.getByRole('combobox').first()).toHaveValue(/tpl-/);
+});
