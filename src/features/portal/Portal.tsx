@@ -30,7 +30,7 @@ export function Portal() {
   if (data === undefined) return <div className="grid min-h-dvh place-items-center text-muted"><Loader2 className="animate-spin" /></div>;
   if (!data) return (
     <div className="grid min-h-dvh place-items-center px-6 text-center">
-      <div><p className="text-lg font-semibold">This link isn't active</p><p className="mt-1 text-sm text-muted">It may have been replaced or turned off. Ask your studio contact for a new link.</p></div>
+      <div><p className="text-[21px] font-semibold tracking-tight">This link isn't active</p><p className="mt-1 text-sm text-muted">It may have been replaced or turned off. Ask your studio contact for a new link.</p></div>
     </div>
   );
   return (
@@ -46,7 +46,7 @@ export function Portal() {
         {data.projects.map((p) => {
           const pct = p.tasksTotal ? Math.round((p.tasksDone / p.tasksTotal) * 100) : null;
           return (
-            <section key={p.name} className="glass rounded-2xl p-5">
+            <section key={p.name} className="studio-card glass rounded-2xl p-6">
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div><h2 className="text-lg font-semibold">{p.name}</h2><p className="text-[13px] text-muted">{p.onHold ? 'Paused' : STAGE_COPY[p.stage] ?? p.stage}{p.dueOn ? ` · target ${formatDate(p.dueOn, { year: true })}` : ''}</p></div>
                 {pct !== null && <div className="text-right"><div className="tabular text-2xl font-semibold">{pct}%</div><div className="text-xs text-muted">complete</div></div>}
