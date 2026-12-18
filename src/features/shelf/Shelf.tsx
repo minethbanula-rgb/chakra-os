@@ -34,7 +34,7 @@ export function Shelf() {
 
   return (
     <>
-      <PageHeader title="Shelf time" sub={`How long each ${L.project.toLowerCase()} has been sitting in its stage, where time goes on average, and what has stalled. Limits are set per stage in Settings → Customize.`} />
+      <PageHeader title="Project health" sub={`How long each ${L.project.toLowerCase()} has been sitting in its stage, where time goes on average, and what has stalled. Limits are set per stage in Settings → Customize.`} />
       {!projects.length ? <Panel><EmptyState icon={<Hourglass size={28} />} title={`No ${L.projects.toLowerCase()} yet`} text="Shelf time starts counting as soon as a project moves through its stages." /></Panel> : (
         <>
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
