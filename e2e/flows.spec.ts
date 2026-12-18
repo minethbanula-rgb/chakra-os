@@ -75,7 +75,7 @@ test('client portal shows milestones but no money', async ({ page, context }) =>
   await sampleStudio(page);
   await page.goto('./#/clients');
   await page.getByRole('button', { name: /Nova Labs/ }).click();
-  await page.getByRole('button', { name: 'Preview client portal' }).click();
+  await page.getByRole('button', { name: 'Create preview link' }).click();
   const url = await page.getByLabel('Portal link').inputValue();
   await page.waitForTimeout(400); // local mode saves are debounced
   const portal = await context.newPage();
