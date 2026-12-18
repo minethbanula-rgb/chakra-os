@@ -1,5 +1,6 @@
 @import 'tailwindcss';
 @import '@fontsource-variable/inter';
+@import '@fontsource-variable/dm-sans';
 
 @custom-variant dark (&:where(.dark, .dark *));
 
@@ -7,28 +8,28 @@
    Language: soft and airy. Pale canvas, white widget cards with hairline borders and a whisper of shadow,
    a near-black primary button, and one brand accent (set per studio) for highlights, charts and progress. */
 :root {
-  --c-bg: #efeff1;
-  --c-sidebar: #fafafa;
+  --c-bg: #f1f1ee;
+  --c-sidebar: #f5f5f2;
   --c-panel: #ffffff;
   --c-elevated: #ffffff;
-  --c-subtle: #f5f5f6;
-  --c-hover: #f1f1f3;
-  --c-line: #ececef;
-  --c-line-strong: #dedee3;
-  --c-ink: #17171a;
-  --c-muted: #66666e;
-  --c-faint: #9b9ba3;
-  --c-primary: #17171a;
+  --c-subtle: #f4f4f1;
+  --c-hover: #edede8;
+  --c-line: #e5e5df;
+  --c-line-strong: #d3d4cd;
+  --c-ink: #20221f;
+  --c-muted: #5c605a;
+  --c-faint: #6f746c;
+  --c-primary: #20221f;
   --c-primary-ink: #ffffff;
   --c-accent: #6366f1;
   --c-accent-ink: #ffffff;
   --c-accent-soft: color-mix(in srgb, var(--c-accent) 12%, transparent);
   --c-accent-2: color-mix(in srgb, var(--c-accent) 55%, #f472b6);
-  --c-good: #16a34a;
+  --c-good: #187546;
   --c-good-soft: #e8f6ed;
-  --c-warn: #ea7a0c;
+  --c-warn: #a65309;
   --c-warn-soft: #fdf1e3;
-  --c-bad: #e5383b;
+  --c-bad: #bd303d;
   --c-bad-soft: #fdeceb;
   --c-info: #2563eb;
   --c-info-soft: #e8effd;
@@ -53,8 +54,8 @@
   --c-line-strong: rgb(255 255 255 / 0.13);
   --c-ink: #ededf0;
   --c-muted: #a3a3ab;
-  --c-faint: #6e6e76;
-  --c-primary: #f1f1f3;
+  --c-faint: #a0a0aa;
+  --c-primary: #edede8;
   --c-primary-ink: #0b0b0d;
   --c-accent-soft: color-mix(in srgb, var(--c-accent) 18%, transparent);
   --c-good: #4ade80;
@@ -121,7 +122,10 @@ body {
   font-feature-settings: 'cv11', 'ss01';
   -webkit-font-smoothing: antialiased;
 }
-h1, h2, h3 { letter-spacing: -0.02em; }
+h1, h2, h3 { letter-spacing: -0.025em; }
+h1 { font-family: 'DM Sans Variable', var(--font-sans); }
+:where(button, a, [role='button'], [role='link']):focus-visible { outline: 2px solid var(--c-accent); outline-offset: 2px; }
+::selection { background: var(--c-accent-soft); color: var(--c-ink); }
 
 /* Widget card: white, hairline border, soft shadow. */
 .glass {
