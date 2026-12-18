@@ -1,6 +1,6 @@
 import * as React from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { ArrowLeft, Ban, Calculator, Copy, Download, GripVertical, ListOrdered, Mail, NotebookPen, Plus, Printer, Send, Trash2, Wallet } from 'lucide-react';
+import { ArrowLeft, Ban, Calculator, Copy, Download, Eye, GripVertical, ListOrdered, Mail, NotebookPen, Plus, Printer, Send, Trash2, Wallet } from 'lucide-react';
 import { useLive, useRecord, useTables, useWorkspace } from '@/data/hooks';
 import { deleteInvoice, deletePayment, duplicateInvoice, recordPayment, sendInvoice, voidInvoice } from '@/data/actions';
 import { createRecord, removeRecord, updateRecord } from '@/data/store';
@@ -10,6 +10,7 @@ import { formatMoney, fromMinor, toMinor, CURRENCIES } from '@/lib/money';
 import { Button, EmptyState, Field, IconButton, InlineInput, InlineTextarea, Input, Modal, Panel, Select, StatusBadge, cx, toast, useConfirm } from '@/components/ui';
 import { invoiceEmail } from '@/features/notify';
 import { downloadInvoicePdf } from '@/lib/pdf-lazy';
+import { InvoicePreviewDialog } from './InvoicePreview';
 
 export function InvoicePage() {
   const { id } = useParams();
@@ -21,6 +22,7 @@ export function InvoicePage() {
   const ws = useWorkspace();
   const confirm = useConfirm();
   const [payOpen, setPayOpen] = React.useState(false);
+  const [previewOpen, setPreviewOpen] = React.useState(false);
 
   if (!inv || inv.deletedAt) return <EmptyState title="Invoice not found" action={<Link to="/money/invoices"><Button>Back to invoices</Button></Link>} />;
   const set = (patch: Partial<typeof inv>) => updateRecord('invoices', inv.id, patch);
@@ -55,6 +57,7 @@ export function InvoicePage() {
           </div>
           <div className="flex flex-wrap gap-2">
             <IconButton label="Print" onClick={() => window.print()}><Printer size={16} /></IconButton>
+            <Button onClick={() => setPreviewOpen(true)}><Eye size={15} />Preview</Button>
             <Button onClick={pdf}><Download size={15} />Download PDF</Button>
             {inv.status === 'Draft' && <Button variant="primary" onClick={send}><Send size={15} />Send</Button>}
             {(inv.status === 'Sent' || inv.status === 'Partially paid') && <>
@@ -135,6 +138,7 @@ export function InvoicePage() {
       </div>
 
       <InvoicePaper />
+      {previewOpen && <InvoicePreviewDialog inv={inv} open={previewOpen} onOpenChange={setPreviewOpen} />}
       <PaymentModal open={payOpen} onClose={() => setPayOpen(false)} invoiceId={inv.id} balance={t.balance} advance={t.advance} currency={inv.currency} paidSoFar={t.paid} />
       {confirm.node}
     </div>
