@@ -2,7 +2,7 @@ import * as React from 'react';
 import { Link, NavLink, Outlet, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import {
   Home, FolderKanban, Users, Wallet, Settings, Search, Plus, Cloud, CloudOff, Loader2, Moon, Sun, CheckSquare,
-  ChevronDown, ChevronsLeft, ChevronsRight, ArrowLeft, Folder, type LucideIcon,
+  ChevronDown, ChevronsLeft, ChevronsRight, ArrowLeft, Folder, CalendarDays, Hourglass, Receipt, type LucideIcon,
 } from 'lucide-react';
 import type { Stage, TaskStatus } from '@/data/types';
 import { useStore, updateWorkspace } from '@/data/store';
@@ -96,8 +96,8 @@ function NavItem({ to, label, icon: Icon, active, badge, badgeTone, collapsed, c
         <Link to={to} aria-current={active ? 'page' : undefined} title={collapsed ? label : undefined}
           className={cx('flex h-9 items-center gap-2.5 rounded-lg px-2.5 text-[13.5px] transition-colors',
             collapsed && 'justify-center px-0',
-            active ? 'bg-panel font-medium text-ink shadow-[0_1px_2px_rgb(0_0_0/0.06),0_0_0_1px_var(--c-line)]' : 'text-muted hover:bg-hover hover:text-ink')}>
-          <Icon size={17} strokeWidth={1.8} className={cx('shrink-0', active ? 'text-ink' : 'text-faint')} />
+            active ? 'bg-accent-soft font-semibold text-ink' : 'text-muted hover:bg-hover hover:text-ink')}>
+          <Icon size={17} strokeWidth={1.8} className={cx('shrink-0', active ? 'text-accent' : 'text-muted')} />
           {!collapsed && <span className="min-w-0 flex-1 truncate">{label}</span>}
           {!collapsed && children && <span className="w-4" />}
           {!collapsed && !!badge && <span className={cx('tabular grid h-[18px] min-w-[18px] place-items-center rounded-md px-1 text-[11px] font-semibold text-white', badgeTone === 'warn' ? 'bg-warn' : 'bg-bad')}>{badge}</span>}
@@ -151,12 +151,16 @@ function Sidebar({ collapsed, setCollapsed }: { collapsed: boolean; setCollapsed
         </button>
       </div>
 
-      <nav aria-label="Sidebar" className="grid gap-0.5 px-2.5">
+      <nav aria-label="Sidebar" className="grid gap-1 px-2.5">
+        {!collapsed && <p className="px-2.5 pb-1 text-[11px] font-semibold uppercase tracking-wider text-faint">Workspace</p>}
         <NavItem to="/" label="Today" icon={Home} active={pathname === '/'} badge={overdue} collapsed={collapsed} />
-        <NavItem to="/work" label={L.projects} icon={FolderKanban} active={pathname === '/work' || pathname.startsWith('/work/p/') || pathname === '/shelf'} collapsed={collapsed} />
-        <NavItem to="/work/tasks" label={L.tasks} icon={CheckSquare} active={pathname === '/work/tasks' || pathname === '/calendar'} collapsed={collapsed} />
+        <NavItem to="/work" label={L.projects} icon={FolderKanban} active={pathname === '/work' || pathname.startsWith('/work/p/')} collapsed={collapsed} />
+        <NavItem to="/work/tasks" label={L.tasks} icon={CheckSquare} active={pathname === '/work/tasks'} collapsed={collapsed} />
+        <NavItem to="/calendar" label="Calendar" icon={CalendarDays} active={pathname === '/calendar'} collapsed={collapsed} />
+        <NavItem to="/shelf" label="Project health" icon={Hourglass} active={pathname === '/shelf'} collapsed={collapsed} />
+        {!collapsed && <p className="mt-4 px-2.5 pb-1 text-[11px] font-semibold uppercase tracking-wider text-faint">Business</p>}
         <NavItem to="/clients" label={L.clients} icon={Users} active={pathname.startsWith('/clients')} collapsed={collapsed} />
-        {money && <NavItem to="/money" label="Money" icon={Wallet} active={pathname.startsWith('/money')} collapsed={collapsed} />}
+        {money && <><NavItem to="/money" label="Money" icon={Wallet} active={pathname.startsWith('/money') && !pathname.startsWith('/money/invoices')} collapsed={collapsed} /><NavItem to="/money/invoices" label="Invoices" icon={Receipt} active={pathname.startsWith('/money/invoices')} collapsed={collapsed} /></>}
       </nav>
 
       <div className="mt-auto grid gap-0.5 px-2.5 pb-2">
@@ -197,7 +201,7 @@ function useCrumbs(): { label: string; to?: string }[] {
     return [{ label: 'Money', to: '/money' }, { label: sub[parts[1]] ?? parts[1] }];
   }
   if (parts[0] === 'settings') return [{ label: 'Settings', to: parts[1] ? '/settings' : undefined }, ...(parts[1] ? [{ label: parts[1][0].toUpperCase() + parts[1].slice(1) }] : [])];
-  if (parts[0] === 'shelf') return [{ label: 'Metrics' }, { label: 'Shelf time' }];
+  if (parts[0] === 'shelf') return [{ label: 'Project health' }];
   if (parts[0] === 'calendar') return [{ label: 'Calendar' }];
   return [];
 }
@@ -222,9 +226,9 @@ function TopBar() {
         ))}
       </nav>
       <button onClick={() => useUI.setState({ palette: true })} className="ml-auto flex h-9 w-full max-w-[260px] items-center gap-2 rounded-lg bg-subtle px-3 text-[13px] text-faint ring-1 ring-inset ring-line transition-colors hover:ring-line-strong">
-        <Search size={15} />Search<kbd className="ml-auto rounded border border-line bg-panel px-1.5 font-sans text-[10.5px]">⌘K</kbd>
+        <Search size={15} />Search<kbd className="ml-auto whitespace-nowrap rounded border border-line bg-panel px-1.5 font-sans text-[10.5px]">Ctrl/⌘ K</kbd>
       </button>
-      <Button variant="primary" size="sm" onClick={() => openQuickAdd()}><Plus size={15} />Create {prefs.labels.task.toLowerCase()}</Button>
+      <Button variant="primary" size="sm" onClick={() => openQuickAdd()}><Plus size={15} />Quick add {prefs.labels.task.toLowerCase()}</Button>
     </header>
   );
 }
@@ -265,7 +269,7 @@ export function Shell() {
             <button aria-label="Search" onClick={() => useUI.setState({ palette: true })} className="grid h-10 w-10 place-items-center rounded-lg text-muted hover:bg-hover"><Search size={19} /></button>
             <NavLink to="/settings/profile" aria-label="Your profile"><Avatar name={name} src={me?.avatar} size={30} /></NavLink>
           </header>
-          <main ref={mainRef} tabIndex={-1} className="scroll-thin w-full min-w-0 flex-1 px-4 pb-28 pt-5 outline-none md:overflow-y-auto md:px-8 md:pb-12 md:pt-7">
+          <main ref={mainRef} tabIndex={-1} className="scroll-thin bg-bg/50 w-full min-w-0 flex-1 px-4 pb-28 pt-5 outline-none md:overflow-y-auto md:px-8 md:pb-12 md:pt-7">
             <div className="mx-auto max-w-[1240px]"><Outlet /></div>
           </main>
         </div>
