@@ -1,6 +1,21 @@
 # Changelog
 
-## Unreleased (4.0 Alpha 2, in progress)
+## 4.0 RC 1 (release candidate)
+
+### Team and security
+- An owner can no longer change or remove their own role, so a studio can't be left without an owner. Hand ownership to someone, and they can then change yours.
+- Invitations expire after 14 days. Saving the person again renews the invite.
+
+### Invoices
+- Invoice number format is editable (Settings → Studio), e.g. `{prefix}{year}-{seq:3}`.
+- Sending an invoice settles a clashing number (two people drafting offline) and freezes the studio details and template onto it. Sent invoices keep their look.
+- Email invoice button (cloud studios, when the mail Worker is configured): confirms the recipient first, attaches the PDF.
+
+### Email Worker (`worker/`)
+- Cloudflare Worker (free plan) that verifies the caller's Firebase token, checks they are an owner or admin of the studio, and sends through Resend. The Resend key lives only in Worker secrets. `TEST_RECIPIENT` routes every message to one inbox on staging.
+
+### Windows app (`desktop/`)
+- Electron shell around the hosted app, built by the `Windows app` workflow when a `v*` tag is pushed and attached to a GitHub Release.
 
 ### Invoice templates and preview
 - Settings → Invoices: three built-in templates (Minimal, Studio, Corporate) and your own. Editing a built-in saves a copy; the originals never change.

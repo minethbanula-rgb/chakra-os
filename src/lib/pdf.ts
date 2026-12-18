@@ -119,7 +119,9 @@ export interface InvoicePdfOptions {
 }
 
 export async function invoicePdf(inv: Invoice, t: Tables, ws: Workspace, opts: InvoicePdfOptions = {}): Promise<jsPDF> {
-  const tpl = opts.template ?? resolveTemplate(ws);
+  // A sent invoice keeps the studio details and template it went out with, unless a template is chosen on purpose.
+  if (inv.snapshot) ws = { ...ws, ...inv.snapshot.studio };
+  const tpl = opts.template ?? (inv.snapshot ? resolveTemplate({ ...ws, invoiceTemplates: [inv.snapshot.template], defaultInvoiceTemplate: inv.snapshot.template.id }) : resolveTemplate(ws));
   FONT = tpl.font;
   const accent = tpl.accent ? rgb(tpl.accent) : INK;
   const doc = new jsPDF({ unit: 'mm', format: 'a4' });
@@ -360,4 +362,9 @@ export async function reportPdf(t: Tables, ws: Workspace, r: Range): Promise<jsP
 export async function downloadReportPdf(t: Tables, ws: Workspace, r: Range) {
   const doc = await reportPdf(t, ws, r);
   doc.save(`${ws.name.replace(/[\\/:*?"<>|]/g, '-')} report ${r.start} to ${r.end}.pdf`);
+}
+
+/** The finished invoice PDF as raw bytes, for attaching to an email. */
+export async function invoicePdfBytes(inv: Invoice, t: Tables, ws: Workspace, opts: InvoicePdfOptions = {}): Promise<ArrayBuffer> {
+  return (await invoicePdf(inv, t, ws, opts)).output('arraybuffer');
 }

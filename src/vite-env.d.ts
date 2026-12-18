@@ -10,6 +10,7 @@ interface ImportMetaEnv {
   readonly VITE_APP_NAME?: string;
   /** Where "Send feedback" in About points. Defaults to the repository's GitHub issues. */
   readonly VITE_FEEDBACK_URL?: string;
+  readonly VITE_MAIL_WORKER_URL?: string;
   /** Overrides the release channel shown in About (otherwise read from the version). */
   readonly VITE_RELEASE_CHANNEL?: string;
 }

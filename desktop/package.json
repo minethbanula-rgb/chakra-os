@@ -1,0 +1,25 @@
+{
+  "name": "studioos-desktop",
+  "productName": "StudioOS",
+  "version": "4.0.0-beta.3",
+  "description": "StudioOS for Windows: a desktop window around the hosted app.",
+  "author": "Mineth Banula",
+  "main": "main.cjs",
+  "private": true,
+  "scripts": {
+    "start": "electron .",
+    "dist": "electron-builder --win --publish never"
+  },
+  "build": {
+    "appId": "app.studioos.desktop",
+    "productName": "StudioOS",
+    "directories": { "output": "dist" },
+    "files": ["main.cjs", "preload.cjs", "icon.png"],
+    "win": { "target": ["nsis"], "icon": "icon.png" },
+    "nsis": { "oneClick": false, "allowToChangeInstallationDirectory": true }
+  },
+  "devDependencies": {
+    "electron": "^33.0.0",
+    "electron-builder": "^25.0.0"
+  }
+}

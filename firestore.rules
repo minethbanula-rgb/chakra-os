@@ -7,7 +7,7 @@ rules_version = '2';
 // workspaces/{ws}/members/{id}    people (incl. invited)    read: members      write: owner/admin, or the person for their own profile
 // workspaces/{ws}/<work>/{id}     projects, tasks, clients… read/write: members
 // workspaces/{ws}/<money>/{id}    invoices, payments…       read/write: owner/admin only
-// invites/{ws}_{email}            pending invitations       read: the invited (verified) email, owner/admin
+// invites/{ws}_{email}            pending invitations       read: the invited (verified) email, owner/admin; expire after 14 days
 // portals/{sha256(token)}         client-safe portal view   get: anyone with the link; list: nobody
 // users/{uid}                     the studios a person belongs to (an index, not a permission)
 //
@@ -34,6 +34,9 @@ service cloud.firestore {
     function isOwnerAfter(ws) { return signedIn() && existsAfter(rolePath(ws)) && getAfter(rolePath(ws)).data.role == 'owner'; }
     function isMemberAfter(ws) { return signedIn() && existsAfter(rolePath(ws)); }
 
+    // Invitations expire; older ones without a date stay valid until withdrawn.
+    function inviteLive(ws) { return get(invitePath(ws)).data.get('expiresAt', null) == null || request.time < timestamp.value(get(invitePath(ws)).data.expiresAt); }
+
     function changedOnly(keys) { return request.resource.data.diff(resource.data).affectedKeys().hasOnly(keys); }
     function idMatches(id) { return request.resource.data.id == id; }
 
@@ -53,14 +56,17 @@ service cloud.firestore {
           // The founding owner, in the same batch that creates the studio.
           (request.resource.data.role == 'owner' && !exists(wsPath(ws)) && getAfter(wsPath(ws)).data.createdBy == uid())
           // Someone accepting an invitation sent to their verified email, with the role they were invited as.
-          || (verified() && exists(invitePath(ws)) && get(invitePath(ws)).data.role == request.resource.data.role)
+          || (verified() && exists(invitePath(ws)) && get(invitePath(ws)).data.role == request.resource.data.role && inviteLive(ws))
         );
         // Changing someone's role: owner/admin; only an owner can grant or change the owner role.
+        // An owner cannot change their own role, so a studio is never left without an owner:
+        // hand over ownership first, and the new owner then changes yours.
         allow update: if isManager(ws) && changedOnly(['role'])
+          && !(resource.data.role == 'owner' && userId == uid())
           && request.resource.data.role in ['owner', 'admin', 'member']
           && ((resource.data.role != 'owner' && request.resource.data.role != 'owner') || isOwner(ws));
         // Removing someone (or leaving). Only an owner can remove an owner.
-        allow delete: if (isManager(ws) && (resource.data.role != 'owner' || isOwner(ws))) || (signedIn() && userId == uid() && resource.data.role != 'owner');
+        allow delete: if (isManager(ws) && (resource.data.role != 'owner' || (isOwner(ws) && userId != uid()))) || (signedIn() && userId == uid() && resource.data.role != 'owner');
       }
 
       match /members/{id} {

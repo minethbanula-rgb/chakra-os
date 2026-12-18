@@ -13,3 +13,7 @@ export async function invoicePdfUrl(inv: Invoice, t: Tables, ws: Workspace, opts
 export async function downloadReportPdf(t: Tables, ws: Workspace, r: Range) {
   return (await import('./pdf')).downloadReportPdf(t, ws, r);
 }
+
+export async function invoicePdfBytes(inv: Invoice, t: Tables, ws: Workspace, opts?: InvoicePdfOptions) {
+  return (await import('./pdf')).invoicePdfBytes(inv, t, ws, opts);
+}

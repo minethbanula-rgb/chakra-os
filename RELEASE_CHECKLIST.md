@@ -19,3 +19,16 @@ Before tagging any 4.0 release:
 - [ ] Create a project, a task, a client and an invoice; record a part payment; check the Money totals.
 - [ ] Data & sync → Download backup, then Restore it: the confirmation shows counts and version.
 - [ ] (Cloud build) Turn the network off, edit a task: the badge shows Pending, no "Not saved" error; reconnect: Synced.
+
+
+## 4.0 RC 1 sign-off (before tagging 4.0.0)
+
+- [ ] Merge PR #15 into main; wait for the Pages deploy.
+- [ ] Production rules published in `studio-os-30c75` (firestore.rules from this release: last-owner and invite-expiry changes).
+- [ ] CI green, including the Firestore rules emulator tests.
+- [ ] Two-computer sync test on staging (edit offline on A, reconnect, see it on B).
+- [ ] Invite a second account: accept, check an expired invite is refused.
+- [ ] Back up, then "Upload this browser's data" to the cloud studio.
+- [ ] Invoice: draft, preview, send, check the PDF keeps its look after changing the template.
+- [ ] Mail Worker (if used): send to your own address on staging with `TEST_RECIPIENT` set.
+- [ ] Tag `v4.0.0` (no suffix) to publish the Windows installer.

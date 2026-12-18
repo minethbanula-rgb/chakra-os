@@ -90,3 +90,34 @@ describe('pdf export', () => {
     expect(pdfMoney(125050, 'LKR')).toBe('LKR 1,250.50');
   });
 });
+
+describe('invoice numbering and finalising', () => {
+  it('follows a custom number format and continues the sequence', async () => {
+    const { nextInvoiceNumber } = await import('@/lib/domain');
+    const t = S().tables;
+    expect(nextInvoiceNumber(t, 'INV-', '2026-11-23')).toBe('INV-2026-006');
+    expect(nextInvoiceNumber(t, 'CV', '2026-11-23', '{prefix}/{year}/{seq:4}')).toBe('CV/2026/0001');
+    expect(nextInvoiceNumber(t, 'INV-', '2027-01-02')).toBe('INV-2027-001');
+    expect(nextInvoiceNumber(t, 'X', '2026-11-23', 'no counter here')).toBe('X2026-001');
+  });
+  it('renumbers a draft whose number was already taken, when it is sent', () => {
+    const drafts = Object.values(S().tables.invoices).filter((i) => i.status === 'Draft');
+    const d = drafts[0];
+    const other = Object.values(S().tables.invoices).find((i) => i.id !== d.id && i.status !== 'Draft')!;
+    useStore.getState().tables.invoices[d.id] && (S().tables.invoices[d.id] = { ...d, number: other.number });
+    const sent = sendInvoice(d.id)!;
+    expect(sent).not.toBe(other.number);
+    expect(S().tables.invoices[d.id].number).toBe(sent);
+  });
+  it('freezes studio details and template on first send, and keeps them when the studio changes', async () => {
+    const d = Object.values(S().tables.invoices).find((i) => i.status === 'Draft')!;
+    const name = S().workspace.name;
+    sendInvoice(d.id);
+    const snap = S().tables.invoices[d.id].snapshot!;
+    expect(snap.studio.name).toBe(name);
+    const { updateWorkspace } = await import('@/data/store');
+    updateWorkspace({ name: 'Renamed Studio' });
+    sendInvoice(d.id);
+    expect(S().tables.invoices[d.id].snapshot!.studio.name).toBe(name);
+  });
+});

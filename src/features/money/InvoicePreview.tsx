@@ -46,9 +46,9 @@ export function InvoicePreviewFrame({ inv, tables, ws, template, show, className
 export function InvoicePreviewDialog({ inv, open, onOpenChange }: { inv: Invoice; open: boolean; onOpenChange: (o: boolean) => void }) {
   const ws = useWorkspace();
   const tables = useTables();
-  const [tplId, setTplId] = React.useState<string>(() => resolveTemplate(ws).id);
+  const [tplId, setTplId] = React.useState<string>(() => (inv.snapshot ? 'as-sent' : resolveTemplate(ws).id));
   const [show, setShow] = React.useState<ShowOptions>({ notes: true, bank: true, terms: true });
-  const template = resolveTemplate(ws, tplId);
+  const template = tplId === 'as-sent' && inv.snapshot ? inv.snapshot.template : resolveTemplate(ws, tplId);
   const list = allTemplates(ws);
   const download = async () => {
     try { await downloadInvoicePdf(inv, tables, ws, { template, show }); toast(`${inv.number}.pdf downloaded`); }
@@ -64,7 +64,7 @@ export function InvoicePreviewDialog({ inv, open, onOpenChange }: { inv: Invoice
       footer={<><Button onClick={print}><Printer size={15} />Print</Button><Button variant="primary" onClick={download}><Download size={15} />Download PDF</Button></>}>
       <div className="grid gap-5 md:grid-cols-[220px_1fr]">
         <div className="grid content-start gap-4">
-          <Field label="Template"><Select value={tplId} onChange={(e) => setTplId(e.target.value)} options={list.map((t) => ({ value: t.id, label: t.name + (t.id === resolveTemplate(ws).id ? ' (default)' : '') }))} /></Field>
+          <Field label="Template"><Select value={tplId} onChange={(e) => setTplId(e.target.value)} options={[...(inv.snapshot ? [{ value: 'as-sent', label: 'As sent' }] : []), ...list].map((t) => ('label' in t ? t : { value: t.id, label: t.name + (t.id === resolveTemplate(ws).id ? ' (default)' : '') }))} /></Field>
           <div className="grid gap-2.5">
             <Checkbox label="Notes" checked={show.notes} onChange={(v) => setShow({ ...show, notes: v })} />
             <Checkbox label="Payment instructions and bank details" checked={show.bank} onChange={(v) => setShow({ ...show, bank: v })} />

@@ -7,6 +7,8 @@ export interface RecordWrite { col: CollectionName; rec: Collections[CollectionN
 /** Where data lives. The store is the same in local and cloud mode. */
 export interface Backend {
   kind: 'local' | 'cloud';
+  /** Cloud studios only: which studio this is. */
+  workspaceId?: string;
   load(): Promise<Snapshot | null>;
   saveRecords(writes: RecordWrite[]): Promise<void>;
   saveWorkspace(ws: Workspace): Promise<void>;

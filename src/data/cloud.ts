@@ -34,6 +34,8 @@ export const db: Firestore | null = app
   : null;
 
 export const MONEY: CollectionName[] = ['invoices', 'invoiceItems', 'payments', 'transactions', 'subscriptions', 'portalLinks'];
+/** How long an invitation can be accepted. Re-saving the person renews it. */
+export const INVITE_DAYS = 14;
 const isManagerRole = (r: Role) => r === 'owner' || r === 'admin';
 type StoredLink = PortalLink & { tokenHash?: string };
 type StoredMember = Member & { userId?: string };
@@ -110,7 +112,7 @@ export function cloudBackend(workspaceId: ID, userId: ID, role: Role, fs: Firest
       try {
         if (email && m.status === 'Invited') {
           const ref = doc(store, 'invites', `${workspaceId}_${email}`);
-          if (!m.deletedAt) await setDoc(ref, { workspaceId, email, role: m.role, memberId: m.id, studioName: cache?.workspace.name ?? '', invitedAt: new Date().toISOString() });
+          if (!m.deletedAt) await setDoc(ref, { workspaceId, email, role: m.role, memberId: m.id, studioName: cache?.workspace.name ?? '', invitedAt: new Date().toISOString(), expiresAt: new Date(Date.now() + INVITE_DAYS * 864e5).toISOString() });
           else await deleteDoc(ref);
         }
         const linked = prev?.userId;
@@ -122,6 +124,7 @@ export function cloudBackend(workspaceId: ID, userId: ID, role: Role, fs: Firest
 
   return {
     kind: 'cloud',
+    workspaceId,
     async load() {
       const wsSnap = await getDoc(wsRef);
       if (!wsSnap.exists()) throw new Error('This studio no longer exists or you were removed from it.');
@@ -248,7 +251,8 @@ export async function myStudios(user: User): Promise<Membership[]> {
   if (email && user.emailVerified) {
     const invites = await getDocs(query(collection(fs, 'invites'), where('email', '==', email)));
     for (const inv of invites.docs) {
-      const { workspaceId, role, memberId } = inv.data() as { workspaceId: ID; role: Role; memberId: ID };
+      const { workspaceId, role, memberId, expiresAt } = inv.data() as { workspaceId: ID; role: Role; memberId: ID; expiresAt?: string };
+      if (expiresAt && Date.parse(expiresAt) < Date.now()) continue; // expired: ask the studio to invite again
       try {
         const b = writeBatch(fs);
         b.set(doc(fs, 'workspaces', workspaceId, 'roles', user.uid), { role, email, joinedAt: new Date().toISOString() });

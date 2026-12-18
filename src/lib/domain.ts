@@ -42,14 +42,30 @@ export function statusFromPayments(inv: Invoice, total: Minor, paid: Minor): Inv
   return paid >= total ? 'Paid' : 'Partially paid';
 }
 
-export function nextInvoiceNumber(t: Tables, prefix: string, on: ISODate = today()): string {
+export const DEFAULT_NUMBER_FORMAT = '{prefix}{year}-{seq:3}';
+
+const esc = (x: string) => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+/** Next invoice number for a pattern such as "{prefix}{year}-{seq:3}". The counter restarts when {year} is in the pattern. */
+export function nextInvoiceNumber(t: Tables, prefix: string, on: ISODate = today(), format: string = DEFAULT_NUMBER_FORMAT): string {
+  const fmt = format.includes('{seq') ? format : DEFAULT_NUMBER_FORMAT;
   const year = on.slice(0, 4);
-  const base = `${prefix}${year}-`;
-  const max = live(t.invoices)
-    .map((i) => (i.number.startsWith(base) ? Number(i.number.slice(base.length)) : 0))
-    .filter(Number.isFinite)
-    .reduce((a, b) => Math.max(a, b), 0);
-  return `${base}${String(max + 1).padStart(3, '0')}`;
+  let pad = 1;
+  const re = new RegExp('^' + fmt.split(/(\{prefix\}|\{year\}|\{seq(?::\d)?\})/).map((part) => {
+    if (part === '{prefix}') return esc(prefix);
+    if (part === '{year}') return esc(year);
+    const m = /^\{seq(?::(\d))?\}$/.exec(part);
+    if (m) { pad = Number(m[1] ?? 1); return '(\\d+)'; }
+    return esc(part);
+  }).join('') + '$');
+  const max = live(t.invoices).reduce((a, i) => { const m = re.exec(i.number); return m ? Math.max(a, Number(m[1])) : a; }, 0);
+  const seq = String(max + 1).padStart(pad, '0');
+  return fmt.replace('{prefix}', prefix).replace('{year}', year).replace(/\{seq(?::\d)?\}/, seq);
+}
+
+/** A live invoice (other than this one) already using this number. */
+export function numberTaken(t: Tables, id: ID, number: string): boolean {
+  return live(t.invoices).some((i) => i.id !== id && i.number.trim().toLowerCase() === number.trim().toLowerCase());
 }
 
 export function outstandingMinor(t: Tables): Minor {
