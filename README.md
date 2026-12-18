@@ -1,4 +1,6 @@
-# StudioOS v3
+# StudioOS
+
+Version 4.0 Alpha 1 (Developer: Mineth Banula). See [DEVELOPMENT.md](DEVELOPMENT.md) for the 4.0 plan and how to work on the code, [ARCHITECTURE.md](ARCHITECTURE.md) for how it fits together, [ENVIRONMENT_SETUP.md](ENVIRONMENT_SETUP.md) for Firebase and environment variables, and [RELEASE_CHECKLIST.md](RELEASE_CHECKLIST.md) before shipping.
 
 Live app: https://minethbanula-rgb.github.io/chakra-os/
 

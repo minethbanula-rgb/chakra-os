@@ -1,6 +1,6 @@
 {
   "name": "studio-os",
-  "version": "3.1.0",
+  "version": "4.0.0-alpha.1",
   "private": true,
   "type": "module",
   "scripts": {
@@ -9,6 +9,9 @@
     "preview": "vite preview",
     "typecheck": "tsc -b --noEmit",
     "test": "vitest run",
+    "build:staging": "tsc -b && vite build --mode staging",
+    "dev:staging": "vite --mode staging",
+    "deploy:rules:staging": "npx -y firebase-tools@15 deploy --only firestore:rules,firestore:indexes --project chakra-os-staging",
     "build:offline": "tsc -b && vite build --mode offline",
     "test:rules": "npx -y firebase-tools@15 emulators:exec --only firestore --project demo-studio-os \"vitest run --config vitest.rules.config.ts\"",
     "deploy:rules": "npx -y firebase-tools@15 deploy --only firestore:rules,firestore:indexes"

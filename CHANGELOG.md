@@ -1,5 +1,32 @@
 # Changelog
 
+## Unreleased (4.0 Alpha 2, in progress)
+
+### Invoice templates and preview
+- Settings → Invoices: three built-in templates (Minimal, Studio, Corporate) and your own. Editing a built-in saves a copy; the originals never change.
+- Customise typeface, accent colour, header and footer layout, table style, top bar, document title, visible columns, extra fields, business details, payment instructions, bank details, terms, signature line, signature and stamp images, footer text and page numbers.
+- Live A4 preview beside the editor, using sample data, a 40-line multi-page sample, or one of your real invoices. The preview is the same PDF you download.
+- Invoice page: Preview button with template picker and show/hide notes, bank details and terms; Print and Download from the preview.
+- Numbering format, snapshotting finalised invoices and void/correction flow are still to come (Alpha 4).
+
+- **Cloud saves are field-level.** Editing a task or project now sends only the fields that changed, so two people editing different fields of the same record no longer overwrite each other (same field: last writer wins). New records and portal links still write the whole document.
+
+- **Versioned backups.** Restore (Settings and first-run) goes through one migration path: partial files are completed, files from a newer version are refused with a clear message, and nothing is deleted.
+- **Export CSV** (Settings → Data & sync): clients, projects, tasks, invoices, payments, income/expenses and subscriptions, one file each. Amounts are in minor units. Cells starting with `=`, `+`, `-` or `@` are escaped.
+
+## 4.0.0-alpha.1 — 2026-12-18 (Alpha)
+
+First 4.0 test release: core stability and product foundation.
+
+- **About StudioOS** (Settings → About StudioOS): logo, version, release channel, maker, what the product is, where your data is stored, and a feedback link (`VITE_FEEDBACK_URL`).
+- **One version source**: the version comes from `package.json` at build time; About and backups read it. The release channel (Developer Preview, Alpha, Beta, Stable) follows the version's pre-release tag.
+- **Monochrome by default**: the default brand colour is now the theme's ink (near-black in light mode, near-white in dark) instead of indigo. Studios that picked a colour keep it; indigo is still a preset.
+- **Offline edits are no longer reported as "Not saved"** in cloud mode. A change made without a connection shows **Pending** until Firestore confirms it, **Offline** when there is no connection and nothing waiting, and **Sync failed** only when a write is actually refused.
+- **Backups** now record the app version and export time. Restore shows what the file contains before replacing anything and fills in any missing tables.
+- **Team**: "This is me" is hidden in cloud mode, where "me" is always the signed-in account.
+- **Faster start**: Money, Clients, Settings, Shelf time, Calendar and the client portal load on first visit (main bundle 581 KB → 458 KB). They are still precached for offline use.
+- Package version corrected (was 3.1.0 while the changelog said 3.2.0).
+
 ## 3.2.0 — 2026-12-10
 
 - **Simpler screens**: removed the dashboard widgets from Projects, Tasks and Today; projects show straight away (Board or List). Tasks: List, Board or Calendar.

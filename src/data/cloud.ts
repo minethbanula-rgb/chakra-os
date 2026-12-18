@@ -3,7 +3,7 @@
 import { initializeApp, type FirebaseApp } from 'firebase/app';
 import { getAuth, type Auth, type User } from 'firebase/auth';
 import {
-  arrayUnion, collection, deleteDoc, doc, getDoc, getDocs, initializeFirestore, onSnapshot, persistentLocalCache,
+  arrayUnion, collection, deleteDoc, deleteField, doc, getDoc, getDocs, initializeFirestore, onSnapshot, persistentLocalCache,
   persistentMultipleTabManager, query, setDoc, where, writeBatch, type Firestore, type WriteBatch,
 } from 'firebase/firestore';
 import type { Backend, RecordWrite } from './backend';
@@ -12,6 +12,7 @@ import { COLLECTIONS } from './types';
 import { defaultWorkspace, emptyTables, uid } from './store';
 import { buildPortal, sha256Hex, type PortalData } from '@/lib/portal';
 import { cloudConfigured } from './cloudConfig';
+import { changedFields } from '@/lib/diff';
 
 export type { PortalData };
 export { sha256Hex };
@@ -65,13 +66,18 @@ function wsToDoc(ws: Workspace) {
   return rest;
 }
 
-/** Commit, but don't hang the app while offline: Firestore keeps the write and sends it on reconnect. */
+/** Commit, but don't hang the app while offline: Firestore keeps the write in its local queue and sends it on
+    reconnect. The store is told the write is pending (not failed), and again once the server confirms it. */
 async function commit(batch: WriteBatch) {
   const done = batch.commit();
   const res = await Promise.race([done.then(() => 'ok' as const), new Promise<'slow'>((r) => setTimeout(() => r('slow'), 6000))]);
   if (res === 'slow' && !navigator.onLine) {
-    done.catch(() => undefined);
-    throw new Error('You are offline. Changes will sync when you reconnect.');
+    window.dispatchEvent(new CustomEvent('studio:sync', { detail: 'pending' }));
+    done.then(
+      () => window.dispatchEvent(new CustomEvent('studio:sync', { detail: 'confirmed' })),
+      (e: unknown) => window.dispatchEvent(new CustomEvent('studio:sync', { detail: e instanceof Error ? e.message : 'failed' })),
+    );
+    return;
   }
   if (res === 'slow') await done;
 }
@@ -143,7 +149,16 @@ export function cloudBackend(workspaceId: ID, userId: ID, role: Role, fs: Firest
       for (const w of writes) latest.set(`${w.col}:${w.rec.id}`, w);
       const docs = await Promise.all([...latest.values()].map(async (w) => ({ w, data: await toDoc(w.col, w.rec, w.col === 'portalLinks' ? links.get(w.rec.id) : undefined) })));
       for (const { w, data } of docs) if (w.col === 'members') { const u = people.get(w.rec.id)?.userId; if (u) data.userId = u; }
-      await writeAll(store, docs.map(({ w, data }) => (b) => b.set(doc(colRef(w.col), w.rec.id), data)));
+      await writeAll(store, docs.map(({ w, data }) => (b) => {
+        const ref = doc(colRef(w.col), w.rec.id);
+        // Existing records: send only the fields that changed. New records and portal links: the whole document.
+        if (!w.before || w.col === 'portalLinks') return void b.set(ref, data);
+        const before = JSON.parse(JSON.stringify(w.before)) as Record<string, unknown>;
+        const { set, removed } = changedFields(before, data);
+        const patch: Record<string, unknown> = { ...set, updatedAt: data.updatedAt };
+        for (const k of removed) patch[k] = deleteField();
+        b.set(ref, patch, { mergeFields: Object.keys(patch) });
+      }));
       // A replaced portal link: the old public copy stops working.
       for (const { w, data } of docs) {
         if (w.col !== 'portalLinks') continue;

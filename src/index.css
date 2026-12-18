@@ -27,7 +27,7 @@
   --c-faint: #777777;
   --c-primary: #181818;
   --c-primary-ink: #ffffff;
-  --c-accent: #6366f1;
+  --c-accent: #181818;
   --c-accent-ink: #ffffff;
   --c-accent-soft: color-mix(in srgb, var(--c-accent) 12%, transparent);
   --c-accent-2: color-mix(in srgb, var(--c-accent) 80%, #b4b4b4);

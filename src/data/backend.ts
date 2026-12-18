@@ -1,7 +1,8 @@
 import type { CollectionName, Collections, ID, Snapshot, Workspace } from './types';
 import { COLLECTIONS } from './types';
 
-export interface RecordWrite { col: CollectionName; rec: Collections[CollectionName] }
+/** `before` is the record as this device last saw it; with it the cloud backend writes only the changed fields. */
+export interface RecordWrite { col: CollectionName; rec: Collections[CollectionName]; before?: Collections[CollectionName] | null }
 
 /** Where data lives. The store is the same in local and cloud mode. */
 export interface Backend {
