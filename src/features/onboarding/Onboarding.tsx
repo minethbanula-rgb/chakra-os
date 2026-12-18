@@ -1,3 +1,4 @@
+import { normalizeSnapshot } from '@/data/migrate';
 import * as React from 'react';
 import { ArrowRight, FileUp, ImagePlus, Sparkles, Square } from 'lucide-react';
 import { AppMark } from '@/components/Brand';
@@ -6,7 +7,6 @@ import { readImageFile } from '@/components/SiteIcon';
 import { batch, createRecord, replaceSnapshot, setMe, updateWorkspace, useStore } from '@/data/store';
 import { sampleSnapshot, templateDrafts } from '@/data/sample';
 import { importV1, isV1 } from '@/data/importV1';
-import type { Snapshot } from '@/data/types';
 import { CURRENCIES } from '@/lib/money';
 
 const V1_KEY = 'chakra-studio-os-v1';
@@ -63,10 +63,11 @@ export function Onboarding() {
       const json = JSON.parse(await file.text());
       if (await importJson(json)) {
         /* imported */
-      } else if ((json as Snapshot).schema === 2) {
-        await replaceSnapshot({ ...(json as Snapshot), workspace: { ...(json as Snapshot).workspace, onboarded: true } });
-        toast('Backup restored');
-      } else toast('That file is not a backup from this app', { tone: 'danger' });
+      } else {
+        const res = normalizeSnapshot(json);
+        if (!res.ok) toast(res.error, { tone: 'danger' });
+        else { await replaceSnapshot({ ...res.snapshot, workspace: { ...res.snapshot.workspace, onboarded: true } }); toast('Backup restored'); }
+      }
     } catch {
       toast('Could not read that file', { tone: 'danger' });
     }

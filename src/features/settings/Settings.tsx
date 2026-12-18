@@ -4,7 +4,7 @@ import { Building2, Camera, CircleUser, DatabaseBackup, Download, LayoutTemplate
 import type { Role, Snapshot, Template, TemplateItem, Member } from '@/data/types';
 import { ROLES, PRIORITIES } from '@/data/types';
 import { useLive, useMeId, useWorkspace, useTables } from '@/data/hooks';
-import { createRecord, defaultWorkspace, emptyTables, removeRecord, replaceSnapshot, restoreRecord, setMe, snapshot, updateRecord, updateWorkspace, useStore } from '@/data/store';
+import { createRecord, removeRecord, replaceSnapshot, restoreRecord, setMe, snapshot, updateRecord, updateWorkspace, useStore } from '@/data/store';
 import { importV1, isV1 } from '@/data/importV1';
 import { sampleSnapshot } from '@/data/sample';
 import { formatDate } from '@/lib/dates';
@@ -14,6 +14,8 @@ import { CloudPanel } from './CloudPanel';
 import { AppMark } from '@/components/Brand';
 import { Customize } from './Customize';
 import { AboutButton } from './About';
+import { normalizeSnapshot } from '@/data/migrate';
+import { toCsv } from '@/lib/csv';
 import { APP_VERSION } from '@/lib/version';
 import { usePrefs } from '@/data/hooks';
 import { readAvatarFile, readImageFile } from '@/components/SiteIcon';
@@ -300,17 +302,33 @@ function Data() {
       if (isV1(json)) {
         const { snapshot: snap, report } = importV1(json);
         confirm.ask('Import v1 backup?', `Replaces everything here with ${report.counts.projects} projects, ${report.counts.tasks} tasks, ${report.counts.clients} clients, ${report.counts.invoices} invoices and ${report.counts.transactions} income/expense entries (income ${formatMoney(report.incomeMinor, snap.workspace.currency)}, expenses ${formatMoney(report.expenseMinor, snap.workspace.currency)}). ${report.warnings.join(' ')}`, 'Replace and import', async () => { await replaceSnapshot(snap); toast('v1 backup imported'); nav('/'); });
-      } else if ((json as Snapshot).schema === 2 && json.workspace && typeof json.workspace === 'object' && json.tables && typeof json.tables === 'object') {
-        const raw = json as Snapshot & { appVersion?: string };
-        // Rebuild a clean snapshot so a partial or older file can't leave missing tables behind.
-        const snap: Snapshot = { schema: 2, workspace: { ...defaultWorkspace(), ...raw.workspace }, tables: { ...emptyTables(), ...raw.tables }, meId: raw.meId ?? null };
+      } else {
+        const res = normalizeSnapshot(json);
+        if (!res.ok) { toast(res.error, { tone: 'danger' }); return; }
+        const snap = res.snapshot;
         const n = (c: keyof Snapshot['tables']) => Object.values(snap.tables[c] ?? {}).filter((r) => !(r as { deletedAt?: string | null }).deletedAt).length;
-        confirm.ask('Restore backup?', `Replaces everything here with the backup${raw.appVersion ? ` from version ${raw.appVersion}` : ''}: ${n('projects')} projects, ${n('tasks')} tasks, ${n('clients')} clients and ${n('invoices')} invoices. Download a backup of the current data first if you want to keep it.`, 'Replace and restore', async () => { await replaceSnapshot(snap); toast('Backup restored'); nav('/'); });
-      } else toast('That file is not a backup from this app', { tone: 'danger' });
+        const ver = (json as { appVersion?: string }).appVersion;
+        confirm.ask('Restore backup?', `Replaces everything here with the backup${ver ? ` from version ${ver}` : ''}: ${n('projects')} projects, ${n('tasks')} tasks, ${n('clients')} clients and ${n('invoices')} invoices. Download a backup of the current data first if you want to keep it.`, 'Replace and restore', async () => { await replaceSnapshot(snap); toast('Backup restored'); nav('/'); });
+      }
     } catch {
       toast('Could not read that file', { tone: 'danger' });
     }
     if (fileRef.current) fileRef.current.value = '';
+  };
+  /** One CSV per table that has data, as a single download each. Amounts are in minor units (cents). */
+  const exportCsv = () => {
+    const t = snapshot().tables;
+    const tables = ['clients', 'projects', 'tasks', 'invoices', 'payments', 'transactions', 'subscriptions'] as const;
+    let n = 0;
+    for (const name of tables) {
+      const rows = Object.values(t[name] ?? {}).filter((r) => !(r as { deletedAt?: string | null }).deletedAt) as Record<string, unknown>[];
+      if (!rows.length) continue;
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(new Blob(['\ufeff' + toCsv(rows)], { type: 'text/csv;charset=utf-8' }));
+      a.download = `studio-${name}-${new Date().toISOString().slice(0, 10)}.csv`;
+      setTimeout(() => a.click(), n++ * 250);
+    }
+    toast(n ? `Exporting ${n} CSV file${n === 1 ? '' : 's'}. Amounts are in minor units.` : 'Nothing to export yet');
   };
   return (
     <div className="grid max-w-3xl gap-4">
@@ -320,6 +338,7 @@ function Data() {
           <p className="text-muted">Download everything as a JSON file, or restore one. Backups from version 1 of this app are converted automatically.</p>
           <div className="flex flex-wrap gap-2">
             <Button onClick={download}><Download size={15} />Download backup</Button>
+            <Button onClick={exportCsv}><Download size={15} />Export CSV</Button>
             <input ref={fileRef} type="file" accept="application/json,.json" className="hidden" onChange={(e) => onFile(e.target.files?.[0])} />
             <Button onClick={() => fileRef.current?.click()}><Upload size={15} />Restore or import v1…</Button>
           </div>
