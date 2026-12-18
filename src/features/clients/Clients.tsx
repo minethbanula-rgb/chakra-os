@@ -30,12 +30,12 @@ export function Clients() {
     .sort((a, b) => a.name.localeCompare(b.name));
   return (
     <>
-      <PageHeader title={L.clients} sub={`Everyone you work with, their ${L.projects.toLowerCase()} and what they owe. Open one for contacts, notes${prefs.modules.portal ? ' and their private progress portal' : ''}.`} action={<Button variant="primary" onClick={openNewClient}><Plus size={16} />New {L.client.toLowerCase()}</Button>} />
+      <PageHeader title={L.clients} sub={`Manage relationships, ${L.projects.toLowerCase()} and outstanding balances.`} action={<Button variant="primary" onClick={openNewClient}><Plus size={16} />New {L.client.toLowerCase()}</Button>} />
       <div className="mb-4 flex flex-wrap items-center gap-2">
         <Segmented value={filter} onChange={setFilter} options={['Active', 'All']} />
         <div className="relative ml-auto w-full sm:w-64">
           <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-faint" />
-          <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Filter clients" className="pl-9" />
+          <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Filter clients" aria-label="Filter clients" className="pl-9" />
         </div>
       </div>
       {!clients.length ? (
@@ -224,10 +224,10 @@ function PortalPanel({ clientId }: { clientId: string }) {
         ) : (
           <>
             <p className="text-muted">Share a private link where this client sees their projects, milestones and file links. No invoices, notes or tasks are shown.</p>
-            <Button size="sm" variant="primary" className="justify-self-start" onClick={() => enablePortal(clientId)}>Create portal link</Button>
+            <Button size="sm" variant="primary" className="justify-self-start" onClick={() => enablePortal(clientId)}>{cloud ? "Create portal link" : "Preview client portal"}</Button>
           </>
         )}
-        {!cloud && <p className="text-xs text-faint">In local mode the link only opens in this browser. Connect cloud sync in Settings to share it with clients.</p>}
+        {!cloud && <p className="text-xs text-faint">Local preview only — clients cannot open this link until cloud sync is connected.</p>}
       </div>
     </Panel>
   );
