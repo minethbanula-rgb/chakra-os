@@ -155,3 +155,16 @@ test('projects can have a small picture', async ({ page, isMobile }) => {
   await page.goto('./#/work?pview=board');
   await expect(page.getByRole('link', { name: 'Lumi website' }).locator('img')).toHaveAttribute('src', /^data:image\/png/);
 });
+
+test('About StudioOS shows the version, channel and maker', async ({ page }) => {
+  await sampleStudio(page);
+  await page.goto('./#/settings');
+  await page.getByRole('button', { name: 'About StudioOS' }).click();
+  const dialog = page.getByRole('dialog', { name: 'About StudioOS' });
+  await expect(dialog).toBeVisible();
+  await expect(dialog.getByText(/Version 4\.0/)).toBeVisible();
+  await expect(dialog.getByText('Alpha', { exact: true })).toBeVisible();
+  await expect(dialog.getByText('Mineth Banula', { exact: true })).toBeVisible();
+  await expect(dialog.getByText(/Stored in this browser only/)).toBeVisible();
+  await expect(dialog.getByRole('link', { name: /Send feedback/ })).toHaveAttribute('href', /github\.com/);
+});
