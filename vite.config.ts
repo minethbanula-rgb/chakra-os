@@ -13,11 +13,11 @@ export default defineConfig({
     !process.env.NO_PWA && VitePWA({
       registerType: 'autoUpdate',
       manifest: {
-        name: process.env.VITE_APP_NAME || 'Studio OS',
-        short_name: process.env.VITE_APP_NAME || 'Studio OS',
+        name: process.env.VITE_APP_NAME || 'StudioOS',
+        short_name: process.env.VITE_APP_NAME || 'StudioOS',
         description: 'Projects, clients and money for creative studios',
-        theme_color: '#efeff1',
-        background_color: '#efeff1',
+        theme_color: '#ffffff',
+        background_color: '#ffffff',
         display: 'standalone',
         start_url: './',
         icons: [{ src: 'icon.svg', sizes: 'any', type: 'image/svg+xml', purpose: 'any maskable' }],
