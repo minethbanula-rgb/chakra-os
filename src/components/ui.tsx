@@ -17,7 +17,7 @@ const btnVariants: Record<BtnVariant, string> = {
   ghost: 'text-muted hover:bg-hover hover:text-ink',
   danger: 'text-bad border border-line bg-panel hover:bg-bad-soft',
 };
-const btnSizes = { sm: 'h-8 px-3 text-[13px]', md: 'h-9 px-3.5 text-[13.5px]', icon: 'h-8 w-8' };
+const btnSizes = { sm: 'h-9 px-3 text-[13px]', md: 'h-10 px-4 text-[14px]', icon: 'h-8 w-8' };
 
 export interface ButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElement> {
   variant?: BtnVariant;
@@ -33,16 +33,16 @@ export function IconButton({ label, className, ...p }: ButtonProps & { label: st
 
 /* ---------- Form controls ---------- */
 
-const control = 'w-full min-w-0 rounded-lg border border-line bg-panel px-3 text-[13.5px] text-ink shadow-card placeholder:text-faint focus:border-accent focus:outline-none focus:ring-4 focus:ring-accent/15 disabled:opacity-60';
+const control = 'w-full min-w-0 rounded-lg border border-line-strong bg-panel px-3 text-[14px] text-ink shadow-card placeholder:text-faint focus:border-accent focus:outline-none focus:ring-4 focus:ring-accent/15 disabled:opacity-60';
 export const Input = React.forwardRef<HTMLInputElement, React.InputHTMLAttributes<HTMLInputElement>>(function Input({ className, ...p }, ref) {
-  return <input ref={ref} className={cx(control, 'h-9', className)} {...p} />;
+  return <input ref={ref} className={cx(control, 'h-10', className)} {...p} />;
 });
 export const Textarea = React.forwardRef<HTMLTextAreaElement, React.TextareaHTMLAttributes<HTMLTextAreaElement>>(function Textarea({ className, ...p }, ref) {
   return <textarea ref={ref} className={cx(control, 'min-h-24 py-2 resize-y', className)} {...p} />;
 });
 export function Select({ className, options, ...p }: React.SelectHTMLAttributes<HTMLSelectElement> & { options: (string | { value: string; label: string })[] }) {
   return (
-    <select className={cx(control, 'h-9 pr-8 appearance-none bg-[length:16px] bg-[right_10px_center] bg-no-repeat', className)}
+    <select className={cx(control, 'h-10 pr-8 appearance-none bg-[length:16px] bg-[right_10px_center] bg-no-repeat', className)}
       style={{ backgroundImage: "url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%238d9296' stroke-width='2'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E\")" }} {...p}>
       {options.map((o) => (typeof o === 'string' ? <option key={o} value={o}>{o}</option> : <option key={o.value} value={o.value}>{o.label}</option>))}
     </select>
@@ -152,7 +152,7 @@ export function Panel({ title, sub, icon, action, children, className, bodyClass
         <header className="flex min-h-12 items-center justify-between gap-3 border-b border-line px-4 py-2.5">
           <div className="flex min-w-0 items-center gap-2">
             {icon && <span className="icon-tile [&_svg]:h-4 [&_svg]:w-4">{icon}</span>}
-            <div className="min-w-0"><h2 className="truncate text-[13.5px] font-medium">{title}</h2>{sub && <p className="truncate text-xs text-faint">{sub}</p>}</div>
+            <div className="min-w-0"><h2 className="break-words text-[14px] font-semibold">{title}</h2>{sub && <p className="text-xs text-muted">{sub}</p>}</div>
           </div>
           {action}
         </header>
@@ -177,10 +177,10 @@ export function PageHeader({ title, sub, action }: { title: React.ReactNode; sub
   return (
     <div className="mb-6 flex flex-wrap items-start justify-between gap-4">
       <div className="min-w-0 max-w-xl">
-        <h1 className="text-[22px] font-semibold leading-tight tracking-[-0.022em]">{title}</h1>
+        <h1 className="text-[28px] font-semibold leading-tight tracking-[-0.035em]">{title}</h1>
         {sub && <div className="mt-1.5 text-[13.5px] leading-relaxed text-muted">{sub}</div>}
       </div>
-      {action && <div className="flex items-center gap-2">{action}</div>}
+      {action && <div className="flex flex-wrap items-center gap-2">{action}</div>}
     </div>
   );
 }
@@ -189,8 +189,8 @@ export function Stat({ label, value, note, tone }: { label: string; value: React
   return (
     <div className="min-w-0 px-5 py-4">
       <div className="text-[13px] text-muted">{label}</div>
-      <div className={cx('tabular mt-1 truncate text-[22px] font-medium tracking-[-0.02em]', tone === 'good' && 'text-good', tone === 'bad' && 'text-bad')}>{value}</div>
-      {note && <div className="mt-0.5 truncate text-xs text-faint">{note}</div>}
+      <div className={cx('tabular mt-1 break-words text-[22px] font-medium tracking-[-0.02em]', tone === 'good' && 'text-good', tone === 'bad' && 'text-bad')}>{value}</div>
+      {note && <div className="mt-0.5 break-words text-xs text-muted">{note}</div>}
     </div>
   );
 }
