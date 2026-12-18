@@ -210,7 +210,7 @@ function PortalPanel({ clientId }: { clientId: string }) {
           </>
         ) : link?.enabled ? (
           <>
-            <div className="flex items-center gap-2"><Badge tone="good">Live</Badge><span className="text-muted">Anyone with the link can view progress</span></div>
+            <div className="flex items-center gap-2"><Badge tone={cloud ? "good" : "neutral"}>{cloud ? "Live" : "Local preview"}</Badge><span className="text-muted">{cloud ? "Anyone with the link can view progress" : "Only this browser can view progress"}</span></div>
             <div className="flex gap-2">
               <Input readOnly value={url} className="!h-9 text-xs" onFocus={(e) => e.target.select()} aria-label="Portal link" />
               <IconButton label="Copy link" onClick={copy}><Copy size={15} /></IconButton>
@@ -224,7 +224,7 @@ function PortalPanel({ clientId }: { clientId: string }) {
         ) : (
           <>
             <p className="text-muted">Share a private link where this client sees their projects, milestones and file links. No invoices, notes or tasks are shown.</p>
-            <Button size="sm" variant="primary" className="justify-self-start" onClick={() => enablePortal(clientId)}>{cloud ? "Create portal link" : "Preview client portal"}</Button>
+            <Button size="sm" variant="primary" className="justify-self-start" onClick={() => enablePortal(clientId)}>{cloud ? "Create portal link" : "Create preview link"}</Button>
           </>
         )}
         {!cloud && <p className="text-xs text-faint">Local preview only — clients cannot open this link until cloud sync is connected.</p>}
