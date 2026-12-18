@@ -3,14 +3,16 @@ import { useNavigate } from 'react-router-dom';
 import { Command } from 'cmdk';
 import * as Dialog from '@radix-ui/react-dialog';
 import { CalendarDays, Flag, FolderKanban, User, Users, FileText, Plus, Search, Home, Wallet, Settings, CheckSquare } from 'lucide-react';
-import { useLive, useMembers, useUI, useWorkspace, openTask, openQuickAdd, openNewProject, openNewClient } from '@/data/hooks';
+import { useLive, useMembers, useUI, useWorkspace, openTask, openQuickAdd, openNewProject, openNewClient, usePrefs } from '@/data/hooks';
 import { addTask, createProject, createInvoice } from '@/data/actions';
 import { createRecord } from '@/data/store';
 import { parseQuickAdd } from '@/lib/quickadd';
 import { relativeDay, today } from '@/lib/dates';
 import { toMinor } from '@/lib/money';
 import { Badge, Button, Field, Input, Modal, Select, toast } from '@/components/ui';
-import type { Template } from '@/data/types';
+import type { Template, Stage } from '@/data/types';
+import { STAGES } from '@/data/types';
+import { stageLabel } from '@/lib/prefs';
 
 /* ---------- Quick add ---------- */
 
@@ -131,14 +133,15 @@ export function NewProjectDialog() {
   const templates = useLive('templates');
   const ws = useWorkspace();
   const nav = useNavigate();
-  const [f, setF] = React.useState({ name: '', clientId: '', templateId: '', startOn: today(), dueOn: '', budget: '' });
-  React.useEffect(() => { if (state.open) setF({ name: '', clientId: state.clientId ?? '', templateId: '', startOn: today(), dueOn: '', budget: '' }); }, [state.open, state.clientId]);
+  const prefs = usePrefs();
+  const [f, setF] = React.useState({ name: '', clientId: '', templateId: '', startOn: today(), dueOn: '', budget: '', stage: 'Planning' as Stage });
+  React.useEffect(() => { if (state.open) setF({ name: '', clientId: state.clientId ?? '', templateId: '', startOn: today(), dueOn: '', budget: '', stage: state.stage ?? 'Planning' }); }, [state.open, state.clientId, state.stage]);
   const close = () => useUI.setState({ newProject: { open: false } });
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!f.name.trim()) return;
     const tpl = templates.find((t) => t.id === f.templateId) as Template | undefined;
-    const p = createProject({ name: f.name.trim(), clientId: f.clientId || null, startOn: f.startOn || today(), dueOn: f.dueOn || null, budgetMinor: toMinor(f.budget || 0) }, tpl);
+    const p = createProject({ name: f.name.trim(), clientId: f.clientId || null, stage: f.stage, startOn: f.startOn || today(), dueOn: f.dueOn || null, budgetMinor: toMinor(f.budget || 0) }, tpl);
     close();
     toast(`Created ${p.name}`, { undo: true });
     nav(`/work/p/${p.id}`);
@@ -149,7 +152,8 @@ export function NewProjectDialog() {
       <form id="new-project" onSubmit={submit} className="grid gap-3 sm:grid-cols-2">
         <Field label="Project name" className="sm:col-span-2"><Input autoFocus value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} placeholder="e.g. Nova brand identity" /></Field>
         <Field label="Client"><Select value={f.clientId} onChange={(e) => setF({ ...f, clientId: e.target.value })} options={[{ value: '', label: 'No client' }, ...clients.map((c) => ({ value: c.id, label: c.name }))]} /></Field>
-        <Field label="Start from template" hint={f.templateId ? 'Milestones and tasks are dated from the start date.' : undefined}>
+        <Field label="Stage"><Select value={f.stage} onChange={(e) => setF({ ...f, stage: e.target.value as Stage })} options={STAGES.filter((stage) => stage !== 'Archived' && stage !== 'Delivered' && (!prefs.hiddenStages.includes(stage) || stage === f.stage)).map((stage) => ({ value: stage, label: stageLabel(prefs, stage) }))} /></Field>
+        <Field className="sm:col-span-2" label="Start from template" hint={f.templateId ? 'Milestones and tasks are dated from the start date.' : undefined}>
           <Select value={f.templateId} onChange={(e) => setF({ ...f, templateId: e.target.value })} options={[{ value: '', label: 'Blank project' }, ...templates.map((t) => ({ value: t.id, label: t.name }))]} />
         </Field>
         <Field label="Start date"><Input type="date" value={f.startOn} onChange={(e) => setF({ ...f, startOn: e.target.value })} /></Field>
