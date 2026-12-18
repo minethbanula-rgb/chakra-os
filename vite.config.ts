@@ -22,7 +22,8 @@ export default defineConfig({
         start_url: './',
         icons: [{ src: 'icon.svg', sizes: 'any', type: 'image/svg+xml', purpose: 'any maskable' }],
       },
-      workbox: { globPatterns: ['**/*.{js,css,html,svg,woff2}'] },
+      // /staging/ is a separate build on the same site; the service worker must not answer for it.
+      workbox: { globPatterns: ['**/*.{js,css,html,svg,woff2}'], navigateFallbackDenylist: [/\/staging\//] },
     }),
   ],
   resolve: { alias: { '@': path.resolve(import.meta.dirname, 'src') } },

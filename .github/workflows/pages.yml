@@ -1,10 +1,12 @@
 name: Deploy to GitHub Pages
 # Builds the app and publishes it to https://<owner>.github.io/chakra-os/ on every push to main.
+# Also publishes the long-lived `staging` branch, built against the staging Firebase project (.env.staging),
+# to https://<owner>.github.io/chakra-os/staging/ . Production is always built from main, whichever branch triggered this.
 # One-time setup: Settings → Pages → Build and deployment → Source: "GitHub Actions".
 # Cloud settings (Firebase web config) live in .env.production.
 on:
   push:
-    branches: [main]
+    branches: [main, staging]
   workflow_dispatch:
 
 permissions:
@@ -21,12 +23,26 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with: { ref: main }
       - uses: actions/setup-node@v4
         with: { node-version: 22, cache: npm }
       - run: npm ci
       # Firebase web config comes from .env.production
       - run: npm run build
       - run: touch dist/.nojekyll && cp dist/index.html dist/404.html
+      # Staging copy (separate Firebase project, no service worker so it never collides with production's).
+      - id: staging_src
+        uses: actions/checkout@v4
+        continue-on-error: true
+        with: { ref: staging, path: staging-src }
+      - name: Build staging
+        if: steps.staging_src.outcome == 'success'
+        working-directory: staging-src
+        run: |
+          npm ci
+          NO_PWA=1 npx vite build --mode staging
+          mkdir -p ../dist/staging
+          cp -r dist/. ../dist/staging/
       - uses: actions/configure-pages@v5
         with: { enablement: true }
       - uses: actions/upload-pages-artifact@v3
