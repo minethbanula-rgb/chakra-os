@@ -37,12 +37,6 @@ export function Today() {
   const due = b.overdue.length + b.today.length;
   const overdueInvoices = alerts.filter((a) => a.tone === 'danger').length;
 
-  const summary = [
-    due ? `${due} thing${due === 1 ? '' : 's'} to do today` : 'Nothing due today',
-    b.overdue.length ? `${b.overdue.length} overdue` : '',
-    overdueInvoices ? `${overdueInvoices} invoice${overdueInvoices === 1 ? '' : 's'} overdue` : '',
-  ].filter(Boolean).join(' · ');
-
   const firstName = (me?.name || ws.ownerName).split(' ')[0];
   const allClear = due === 0;
 
@@ -52,14 +46,27 @@ export function Today() {
         <div className="flex flex-wrap items-end justify-between gap-4">
           <div className="min-w-0">
             <p className="text-[13px] text-faint">{parseISODate(today()).toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' })}</p>
-            <h1 className="mt-1 text-[22px] font-semibold leading-tight tracking-[-0.022em]">{greeting()}{firstName ? `, ${firstName}` : ''}</h1>
-            <p className="mt-1.5 text-[13.5px] text-muted">{summary}</p>
+            <h1 className="mt-1 text-[32px] font-semibold leading-tight tracking-[-0.035em]">{greeting()}{firstName ? `, ${firstName}` : ''}</h1>
           </div>
           {meId && <Segmented value={scope} onChange={setScope} options={[{ value: 'mine', label: 'My work' }, { value: 'all', label: 'Everyone' }]} />}
         </div>
       </section>
 
-      <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_340px]">
+      <div className={cx("grid grid-cols-2 gap-3", money ? "lg:grid-cols-4" : "lg:grid-cols-3")}>
+        {[
+          { label: 'Due today', count: b.today.length, to: '/work/tasks?tview=list', color: 'text-ink' },
+          { label: 'Overdue tasks', count: b.overdue.length, to: '/work/tasks?tview=list', color: b.overdue.length ? 'text-bad' : 'text-ink' },
+          { label: 'Projects at risk', count: shelved.length, to: '/shelf', color: shelved.length ? 'text-warn' : 'text-ink' },
+          ...(money ? [{ label: 'Overdue invoices', count: overdueInvoices, to: '/money/invoices', color: overdueInvoices ? 'text-bad' : 'text-ink' }] : []),
+        ].map((item) => (
+          <Link key={item.label} to={item.to} className="glass rounded-xl px-4 py-3.5 transition-colors hover:border-line-strong">
+            <span className="block text-xs font-medium text-muted">{item.label}</span>
+            <span className={cx('tabular mt-1 block text-[26px] font-semibold', item.color)}>{item.count}</span>
+          </Link>
+        ))}
+      </div>
+
+      <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_340px]">
         <div className="grid gap-4">
           {allClear && (
             <div className="anim-pop flex items-center gap-4 rounded-xl border border-good/30 bg-good-soft px-5 py-4">
@@ -81,9 +88,8 @@ export function Today() {
         </div>
 
         <div className="grid gap-4">
-          <RhythmCards />
           {shelved.length > 0 && (
-            <Panel icon={<Hourglass />} title="Sitting too long" sub="Past or close to their stage limit" action={<Link to="/shelf" className="text-[13px] text-accent hover:underline">All</Link>}>
+            <Panel icon={<Hourglass />} title="Project health" sub="Past or approaching stage limits" action={<Link to="/shelf" className="text-[13px] text-accent hover:underline">View all</Link>}>
               <div className="divide-y divide-line">
                 {shelved.slice(0, 5).map(({ p, days, limit, state }) => (
                   <Link key={p.id} to={`/work/p/${p.id}`} className="flex items-center gap-3 px-4 py-2.5 text-[13px] hover:bg-subtle">
@@ -112,6 +118,7 @@ export function Today() {
               </div>
             )}
           </Panel>}
+          <RhythmCards />
         </div>
       </div>
     </div>
