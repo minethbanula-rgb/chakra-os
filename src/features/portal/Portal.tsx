@@ -38,10 +38,11 @@ export function Portal() {
       <header className="border-b border-line bg-panel/70 backdrop-blur">
         <div className="mx-auto flex max-w-3xl items-center gap-3 px-5 py-5">
           {data.studio.logo ? <img src={data.studio.logo} alt="" className="h-10 w-10 rounded-lg object-contain" /> : <AppMark size={40} letter={data.studio.name} />}
-          <div className="min-w-0"><div className="font-semibold">{data.studio.name}</div><div className="text-[13px] text-muted">Project updates for {data.client.name}</div></div>
+          <div className="min-w-0"><div className="font-semibold">{data.studio.name}</div><div className="text-[13px] text-muted">Client portal</div></div>
         </div>
       </header>
-      <main className="mx-auto grid max-w-3xl gap-4 px-5 py-8">
+      <main className="mx-auto grid max-w-3xl gap-5 px-5 py-8">
+        <div className="mb-2"><h1 className="text-3xl font-semibold tracking-tight">Project updates for {data.client.name}</h1></div>
         {!data.projects.length && <p className="text-center text-muted">No active projects right now.</p>}
         {data.projects.map((p) => {
           const pct = p.tasksTotal ? Math.round((p.tasksDone / p.tasksTotal) * 100) : null;
