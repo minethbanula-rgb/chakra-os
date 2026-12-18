@@ -65,13 +65,18 @@ function wsToDoc(ws: Workspace) {
   return rest;
 }
 
-/** Commit, but don't hang the app while offline: Firestore keeps the write and sends it on reconnect. */
+/** Commit, but don't hang the app while offline: Firestore keeps the write in its local queue and sends it on
+    reconnect. The store is told the write is pending (not failed), and again once the server confirms it. */
 async function commit(batch: WriteBatch) {
   const done = batch.commit();
   const res = await Promise.race([done.then(() => 'ok' as const), new Promise<'slow'>((r) => setTimeout(() => r('slow'), 6000))]);
   if (res === 'slow' && !navigator.onLine) {
-    done.catch(() => undefined);
-    throw new Error('You are offline. Changes will sync when you reconnect.');
+    window.dispatchEvent(new CustomEvent('studio:sync', { detail: 'pending' }));
+    done.then(
+      () => window.dispatchEvent(new CustomEvent('studio:sync', { detail: 'confirmed' })),
+      (e: unknown) => window.dispatchEvent(new CustomEvent('studio:sync', { detail: e instanceof Error ? e.message : 'failed' })),
+    );
+    return;
   }
   if (res === 'slow') await done;
 }

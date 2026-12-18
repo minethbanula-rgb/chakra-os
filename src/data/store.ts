@@ -23,7 +23,9 @@ type AnyRec = Collections[CollectionName];
 interface Change { col: CollectionName; before: AnyRec | null; after: AnyRec }
 interface UndoEntry { label: string; changes: Change[]; workspaceBefore?: Workspace }
 
-export type SyncState = { status: 'idle' | 'saving' | 'error' | 'offline'; message?: string };
+/** idle: everything confirmed · saving: a write is in flight · pending: saved on this device, waiting for the
+    connection · offline: no connection, nothing waiting · error: a write was refused or failed. */
+export type SyncState = { status: 'idle' | 'saving' | 'pending' | 'error' | 'offline'; message?: string };
 
 interface State extends Snapshot {
   ready: boolean;
@@ -78,19 +80,43 @@ export async function replaceSnapshot(snap: Snapshot) {
 /* ---------- persistence ---------- */
 
 let inflight = 0;
+/** Writes accepted on this device but not yet confirmed by the server (cloud mode, offline). */
+let queued = 0;
+const online = () => typeof navigator === 'undefined' || navigator.onLine !== false;
+const settled = (): SyncState => (queued ? { status: 'pending', message: `${queued} change${queued === 1 ? '' : 's'} saved on this device, waiting to sync` } : online() || get().backend?.kind !== 'cloud' ? { status: 'idle' } : { status: 'offline' });
+
 async function persist(fn: () => Promise<void> | undefined) {
   inflight++;
   set({ sync: { status: 'saving' } });
   try {
     await fn();
     inflight--;
-    if (!inflight) set({ sync: { status: 'idle' } });
+    if (!inflight) set({ sync: settled() });
   } catch (e) {
     inflight--;
     const message = e instanceof Error ? e.message : String(e);
-    set({ sync: { status: navigator.onLine === false ? 'offline' : 'error', message } });
+    set({ sync: { status: 'error', message } });
     window.dispatchEvent(new CustomEvent('chakra:toast', { detail: { text: `Not saved: ${message}`, tone: 'danger' } }));
   }
+}
+
+if (typeof window !== 'undefined') {
+  window.addEventListener('studio:sync', (e) => {
+    const d = (e as CustomEvent<string>).detail;
+    if (d === 'pending') queued++;
+    else {
+      queued = Math.max(0, queued - 1);
+      if (d !== 'confirmed') {
+        set({ sync: { status: 'error', message: d } });
+        window.dispatchEvent(new CustomEvent('chakra:toast', { detail: { text: `A change made offline could not be saved: ${d}`, tone: 'danger' } }));
+        return;
+      }
+    }
+    if (!inflight) set({ sync: settled() });
+  });
+  const onNet = () => { if (!inflight && get().sync.status !== 'error') set({ sync: settled() }); };
+  window.addEventListener('online', onNet);
+  window.addEventListener('offline', onNet);
 }
 
 function writeRecords(changes: Change[]) {

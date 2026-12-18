@@ -4,7 +4,7 @@ import type { Priority, Stage, TaskStatus, WorkspacePrefs } from '@/data/types';
 import { OPEN_STAGES, PRIORITIES, STAGES, TASK_STATUSES } from '@/data/types';
 import { usePrefs, useWorkspace } from '@/data/hooks';
 import { updateWorkspace } from '@/data/store';
-import { ACCENTS, DEFAULT_PREFS, OPTIONAL_STAGES, isHex } from '@/lib/prefs';
+import { ACCENTS, DEFAULT_PREFS, MONO, OPTIONAL_STAGES, isHex } from '@/lib/prefs';
 import { Button, Checkbox, Field, InlineInput, Panel, Segmented, cx, toast, useConfirm } from '@/components/ui';
 import { STAGE_ICONS, STATUS_ICONS } from '@/components/icons';
 import { PriorityFlag, STAGE_COLORS } from '@/components/widgets';
@@ -50,12 +50,12 @@ export function Customize() {
             <div className="mb-2 text-[12.5px] font-medium text-muted">Brand colour</div>
             <div className="flex flex-wrap items-center gap-2">
               {ACCENTS.map((c) => (
-                <button key={c} aria-label={`Use ${c}`} aria-pressed={prefs.accent === c} onClick={() => set({ accent: c })}
-                  className={cx('h-8 w-8 rounded-full ring-offset-2 ring-offset-panel transition-transform hover:scale-110', prefs.accent === c ? 'ring-2 ring-ink' : 'ring-1 ring-line')} style={{ background: c }} />
+                <button key={c} aria-label={c === MONO ? 'Use monochrome' : `Use ${c}`} title={c === MONO ? 'Monochrome' : c} aria-pressed={prefs.accent === c} onClick={() => set({ accent: c })}
+                  className={cx('h-8 w-8 rounded-full ring-offset-2 ring-offset-panel transition-transform hover:scale-110', prefs.accent === c ? 'ring-2 ring-ink' : 'ring-1 ring-line')} style={{ background: c === MONO ? 'var(--c-ink)' : c }} />
               ))}
               <label className="ml-2 flex items-center gap-2 rounded-lg border border-line bg-panel px-2 py-1 shadow-card">
-                <input type="color" aria-label="Custom colour" value={isHex(hex) ? hex : '#6366f1'} onChange={(e) => { setHex(e.target.value); set({ accent: e.target.value }); }} className="h-6 w-6 cursor-pointer rounded border-0 bg-transparent p-0" />
-                <input aria-label="Hex colour" value={hex} onChange={(e) => setHex(e.target.value)} onBlur={() => (isHex(hex) ? set({ accent: hex.toLowerCase() }) : setHex(prefs.accent))} className="w-20 bg-transparent text-[13px] tabular outline-none" />
+                <input type="color" aria-label="Custom colour" value={isHex(hex) ? hex : '#181818'} onChange={(e) => { setHex(e.target.value); set({ accent: e.target.value }); }} className="h-6 w-6 cursor-pointer rounded border-0 bg-transparent p-0" />
+                <input aria-label="Hex colour" placeholder="#hex" value={hex === MONO ? '' : hex} onChange={(e) => setHex(e.target.value)} onBlur={() => (isHex(hex) ? set({ accent: hex.toLowerCase() }) : setHex(prefs.accent))} className="w-20 bg-transparent text-[13px] tabular outline-none" />
               </label>
             </div>
           </div>

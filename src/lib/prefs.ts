@@ -3,7 +3,9 @@ import type { Priority, Stage, TaskStatus, Workspace, WorkspacePrefs } from '@/d
 /** Product name for this build (white-label deployments set VITE_APP_NAME). Studios can rename it in Settings. */
 export const BUILD_APP_NAME: string = (import.meta.env.VITE_APP_NAME as string | undefined) || 'StudioOS';
 
-export const ACCENTS = ['#6366f1', '#8b5cf6', '#ec4899', '#f97316', '#10b981', '#0ea5e9', '#0b0b0c'] as const;
+/** The default: no colour, just the theme's ink (near-black in light mode, near-white in dark). */
+export const MONO = 'mono';
+export const ACCENTS = [MONO, '#6366f1', '#8b5cf6', '#ec4899', '#f97316', '#10b981', '#0ea5e9'] as const;
 
 /** Stages a studio can switch off. Planning, In progress, Delivered and Archived are always on. */
 export const OPTIONAL_STAGES: Stage[] = ['Lead', 'Review'];
@@ -11,7 +13,7 @@ export const OPTIONAL_STAGES: Stage[] = ['Lead', 'Review'];
 export const DEFAULT_PREFS: WorkspacePrefs = {
   appName: BUILD_APP_NAME,
   tagline: '',
-  accent: '#6366f1',
+  accent: MONO,
   radius: 'soft',
   density: 'comfortable',
   labels: { project: 'Project', projects: 'Projects', client: 'Client', clients: 'Clients', task: 'Task', tasks: 'Tasks' },

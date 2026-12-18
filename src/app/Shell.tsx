@@ -1,7 +1,7 @@
 import * as React from 'react';
 import { Link, NavLink, Outlet, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import {
-  Home, FolderKanban, Users, Wallet, Settings, Search, Plus, Cloud, CloudOff, Loader2, Moon, Sun, CheckSquare,
+  Home, FolderKanban, Users, Wallet, Settings, Search, Plus, Cloud, CloudAlert, CloudOff, CloudUpload, Loader2, Moon, Sun, CheckSquare,
   ChevronDown, ChevronsLeft, ChevronsRight, ArrowLeft, Folder, type LucideIcon,
 } from 'lucide-react';
 import type { Stage, TaskStatus } from '@/data/types';
@@ -53,9 +53,10 @@ export function useApplyTheme() {
   }, [ws.theme]);
   React.useEffect(() => {
     const root = document.documentElement;
-    const accent = isHex(prefs.accent) ? prefs.accent : '#6366f1';
-    root.style.setProperty('--c-accent', accent);
-    root.style.setProperty('--c-accent-ink', inkOn(accent));
+    // Monochrome (the default) follows the theme's ink, so it stays readable in light and dark mode.
+    const mono = !isHex(prefs.accent);
+    root.style.setProperty('--c-accent', mono ? 'var(--c-ink)' : prefs.accent);
+    root.style.setProperty('--c-accent-ink', mono ? 'var(--c-panel)' : inkOn(prefs.accent));
     root.classList.remove('radius-sharp', 'radius-round', 'density-compact');
     if (prefs.radius !== 'soft') root.classList.add(`radius-${prefs.radius}`);
     if (prefs.density === 'compact') root.classList.add('density-compact');
@@ -68,8 +69,12 @@ function SyncBadge({ compact }: { compact?: boolean }) {
   const kind = useStore((s) => s.backend?.kind);
   const label = (t: string) => (compact ? null : t);
   if (sync.status === 'saving') return <span className="inline-flex items-center gap-1.5 text-xs text-faint"><Loader2 size={14} className="animate-spin" />{label('Saving')}</span>;
-  if (sync.status === 'error' || sync.status === 'offline')
-    return <span title={sync.message} className="inline-flex items-center gap-1.5 text-xs font-medium text-bad"><CloudOff size={14} />{label(sync.status === 'offline' ? 'Offline' : 'Not saved')}</span>;
+  if (sync.status === 'pending')
+    return <span title={`${sync.message ?? 'Saved on this device'}. They sync when you reconnect.`} className="inline-flex items-center gap-1.5 text-xs font-medium text-warn"><CloudUpload size={14} />{label('Pending')}</span>;
+  if (sync.status === 'offline')
+    return <span title="No connection. You can keep working; changes sync when you reconnect." className="inline-flex items-center gap-1.5 text-xs font-medium text-muted"><CloudOff size={14} />{label('Offline')}</span>;
+  if (sync.status === 'error')
+    return <span title={sync.message} className="inline-flex items-center gap-1.5 text-xs font-medium text-bad"><CloudAlert size={14} />{label('Sync failed')}</span>;
   return <span className="inline-flex items-center gap-1.5 text-xs text-faint" title={kind === 'cloud' ? 'Saved to the cloud' : 'Saved in this browser'}><Cloud size={14} />{label(kind === 'cloud' ? 'Synced' : 'Saved locally')}</span>;
 }
 
@@ -229,6 +234,13 @@ function TopBar() {
   );
 }
 
+/** Shown for the moment a screen's code loads the first time. Delayed so fast loads don't flash. */
+function PageLoading() {
+  const [show, setShow] = React.useState(false);
+  React.useEffect(() => { const t = setTimeout(() => setShow(true), 180); return () => clearTimeout(t); }, []);
+  return show ? <div role="status" className="flex items-center gap-2 py-16 text-[13px] text-faint"><Loader2 size={15} className="animate-spin" />Loading…</div> : null;
+}
+
 /* ---------- Shell ---------- */
 
 export function Shell() {
@@ -275,7 +287,7 @@ export function Shell() {
             <NavLink to="/settings/profile" aria-label="Your profile"><Avatar name={name} src={me?.avatar} size={30} /></NavLink>
           </header>
           <main ref={mainRef} tabIndex={-1} className="studio-canvas scroll-thin w-full min-w-0 flex-1 px-4 pb-28 pt-6 outline-none md:overflow-y-auto md:px-8 md:pb-12 md:pt-8">
-            <div ref={contentRef} className="mx-auto max-w-[1240px]"><Outlet /></div>
+            <div ref={contentRef} className="mx-auto max-w-[1240px]"><React.Suspense fallback={<PageLoading />}><Outlet /></React.Suspense></div>
           </main>
         </div>
       </div>
