@@ -30,3 +30,17 @@ Firestore rules deploy with `npm run deploy:rules -- --project <id>`. Production
 
 Coming with later stages (each documented when it lands): Cloud Functions and Storage (need the Blaze plan),
 Resend sending domain with SPF/DKIM/DMARC, Electron build and update signing.
+
+## Staging (chakra-os-staging, free Spark plan)
+
+Config is in `.env.staging` (public values only).
+
+```sh
+npm run dev:staging               # run locally against staging
+npm run build:staging             # production-style build against staging
+npm run deploy:rules:staging      # publish firestore.rules to staging (run `npx firebase-tools login` once)
+```
+
+One-time console setup for the staging project: Authentication → Sign-in method → enable Email/Password and Google;
+Authorized domains → add `localhost` (present by default) and any preview host; Firestore Database → create in production mode,
+then deploy the rules. Analytics is not used by the app and is not required.
