@@ -3,12 +3,13 @@ import { Link, useNavigate, useParams } from 'react-router-dom';
 import { ArrowLeft, Ban, Calculator, Copy, Download, Eye, GripVertical, ListOrdered, Mail, NotebookPen, Plus, Printer, Send, Trash2, Wallet } from 'lucide-react';
 import { useLive, useRecord, useTables, useWorkspace } from '@/data/hooks';
 import { deleteInvoice, deletePayment, duplicateInvoice, recordPayment, sendInvoice, voidInvoice } from '@/data/actions';
-import { createRecord, removeRecord, updateRecord } from '@/data/store';
+import { createRecord, removeRecord, updateRecord, useStore } from '@/data/store';
 import { formatDate, today } from '@/lib/dates';
 import { displayStatus, itemsOf, paymentsOf, totalsFor } from '@/lib/domain';
 import { formatMoney, fromMinor, toMinor, CURRENCIES } from '@/lib/money';
 import { Button, EmptyState, Field, IconButton, InlineInput, InlineTextarea, Input, Modal, Panel, Select, StatusBadge, cx, toast, useConfirm } from '@/components/ui';
-import { invoiceEmail } from '@/features/notify';
+import { invoiceEmail, invoiceMailParts } from '@/features/notify';
+import { mailAvailable, pdfToBase64, sendMail } from '@/lib/mail';
 import { downloadInvoicePdf } from '@/lib/pdf-lazy';
 import { InvoicePreviewDialog } from './InvoicePreview';
 
@@ -33,17 +34,33 @@ export function InvoicePage() {
   const locked = inv.status === 'Paid' || inv.status === 'Void';
   const money = (m: number) => formatMoney(m, inv.currency);
 
-  const pdf = async () => {
-    try { await downloadInvoicePdf(inv, tables, ws); toast(`${inv.number}.pdf downloaded`); }
+  const pdf = async (of: typeof inv = inv) => {
+    try { await downloadInvoicePdf(of, tables, ws); toast(`${of.number}.pdf downloaded`); }
     catch (e) { toast(`Could not create the PDF: ${(e as Error).message}`, { tone: 'danger' }); }
+  };
+  /** Real email through the mail Worker. Always asks first, showing who it goes to. */
+  const emailIt = () => {
+    const m = invoiceMailParts(inv, 'send');
+    if (!m.to) return toast('Add an email address to the client contact first', { tone: 'danger' });
+    confirm.ask(`Email ${inv.number} to ${m.to}?`, 'The PDF is attached and the email is sent from the studio address. Free plan limit: 100 emails a day.', 'Send email', async () => {
+      try {
+        const number = sendInvoice(inv.id) ?? inv.number;
+        const sent = useStore.getState().tables.invoices[inv.id] ?? inv;
+        const { invoicePdfBytes } = await import('@/lib/pdf-lazy');
+        const r = await sendMail({ to: [m.to], subject: m.subject.replace(inv.number, number), text: m.body.replace(inv.number, number), pdfBase64: pdfToBase64(await invoicePdfBytes(sent, tables, ws)), pdfName: `${number}.pdf` });
+        toast(r.testMode ? `Test mode: ${number} went to the test inbox, not the client.` : `${number} emailed to ${m.to}`);
+      } catch (e) { toast((e as Error).message, { tone: 'danger' }); }
+    });
   };
   const send = async () => {
     if (!inv.clientId) return toast('Choose a client first', { tone: 'danger' });
     if (t.total <= 0) return toast('Add at least one line with an amount', { tone: 'danger' });
-    await pdf();
-    sendInvoice(inv.id);
-    window.open(invoiceEmail({ ...inv }, 'send'), '_self');
-    toast(`${inv.number} marked as sent. The PDF is in your downloads — attach it to the email.`, { undo: true });
+    // Send first: it settles the final number and freezes the studio details, then the PDF is made from that.
+    const number = sendInvoice(inv.id) ?? inv.number;
+    const sent = useStore.getState().tables.invoices[inv.id] ?? inv;
+    await pdf(sent);
+    window.open(invoiceEmail({ ...sent }, 'send'), '_self');
+    toast(`${number}${number !== inv.number ? ` (renumbered from ${inv.number}, which was already used)` : ''} marked as sent. The PDF is in your downloads — attach it to the email.`, { undo: true });
   };
 
   return (
@@ -58,7 +75,8 @@ export function InvoicePage() {
           <div className="flex flex-wrap gap-2">
             <IconButton label="Print" onClick={() => window.print()}><Printer size={16} /></IconButton>
             <Button onClick={() => setPreviewOpen(true)}><Eye size={15} />Preview</Button>
-            <Button onClick={pdf}><Download size={15} />Download PDF</Button>
+            <Button onClick={() => void pdf()}><Download size={15} />Download PDF</Button>
+            {mailAvailable() && inv.status !== 'Void' && <Button onClick={emailIt}><Mail size={15} />Email invoice</Button>}
             {inv.status === 'Draft' && <Button variant="primary" onClick={send}><Send size={15} />Send</Button>}
             {(inv.status === 'Sent' || inv.status === 'Partially paid') && <>
               {status === 'Overdue' && <a href={invoiceEmail(inv, 'reminder')}><Button><Mail size={15} />Send reminder</Button></a>}

@@ -163,7 +163,7 @@ test('About StudioOS shows the version, channel and maker', async ({ page }) => 
   const dialog = page.getByRole('dialog', { name: 'About StudioOS' });
   await expect(dialog).toBeVisible();
   await expect(dialog.getByText(/Version 4\.0/)).toBeVisible();
-  await expect(dialog.getByText('Alpha', { exact: true })).toBeVisible();
+  await expect(dialog.getByText('Beta', { exact: true })).toBeVisible();
   await expect(dialog.getByText('Mineth Banula', { exact: true })).toBeVisible();
   await expect(dialog.getByText(/Stored in this browser only/)).toBeVisible();
   await expect(dialog.getByRole('link', { name: /Send feedback/ })).toHaveAttribute('href', /github\.com/);

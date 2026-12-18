@@ -27,6 +27,8 @@ export interface Workspace {
   cycleStartDay: number;
   taxDefault: number;
   invoicePrefix: string;
+  /** Pattern for new invoice numbers: {prefix}, {year}, {seq:3}. Default {prefix}{year}-{seq:3}. */
+  invoiceNumberFormat?: string;
   monthlyTargetMinor: Minor;
   logo: string | null;
   digestTime: string;
@@ -220,6 +222,8 @@ export interface Invoice extends Base {
   advancePct: number;
   notes: string;
   sentAt: string | null;
+  /** Studio details and template as they were when the invoice was first sent, so later edits don't rewrite it. */
+  snapshot?: { studio: { name: string; address: string; email: string; website: string }; template: InvoiceTemplate };
 }
 
 export interface InvoiceItem extends Base {

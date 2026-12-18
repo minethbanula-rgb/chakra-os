@@ -31,14 +31,14 @@ The pre-release tag sets the channel shown in About: `-dev.N` → Developer Prev
 
 | Release | Stage | Status |
 | --- | --- | --- |
-| 4.0 Alpha 1 | Core stability and product foundation | In progress |
-| 4.0 Alpha 2 | Cloud sync and data reliability | Planned |
-| 4.0 Alpha 3 | Team management and permissions | Planned |
-| 4.0 Alpha 4 | Financial documents and invoice templates | Planned |
-| 4.0 Beta 1 | Transactional email (Resend) | Planned |
-| 4.0 Beta 2 | Client portal | Planned |
-| 4.0 Beta 3 | Windows desktop app (Electron) | Planned |
-| 4.0 Stable | Production release | Planned |
+| 4.0 Alpha 1 | Core stability and product foundation | Built |
+| 4.0 Alpha 2 | Cloud sync and data reliability | Built (field-level saves, offline states, migrations). Conflict-detected state not built |
+| 4.0 Alpha 3 | Team management and permissions | Partly built: last-owner and invite expiry. Per-field member limits and transactional role sync not built |
+| 4.0 Alpha 4 | Financial documents and invoice templates | Built: templates, preview, number format, clash renumbering on send, frozen details. Counter transaction not built |
+| 4.0 Beta 1 | Transactional email (Resend) | Worker and button built; not deployed or tried with real email |
+| 4.0 Beta 2 | Client portal | Existing portal only. Portal refresh while nobody is signed in is not built |
+| 4.0 Beta 3 | Windows desktop app (Electron) | Shell and release workflow built; installer not yet built or run |
+| 4.0 Stable | Production release | Waiting for the RC 1 sign-off in RELEASE_CHECKLIST.md |
 
 ### Stage 1 — Alpha 1 checklist
 
@@ -57,10 +57,10 @@ The pre-release tag sets the channel shown in About: `-dev.N` → Developer Prev
 
 | Risk | Where | Fixed in |
 | --- | --- | --- |
-| Invoice numbers are picked in the browser; two people creating invoices at once can get the same number | `lib/domain.ts nextInvoiceNumber` | Alpha 4 (Firestore transaction on a counter, enforced by rules) |
+| Invoice numbers are picked in the browser; two people creating invoices at once can get the same number | `lib/domain.ts nextInvoiceNumber` | RC 1 reduced it: a clash is renumbered when the invoice is sent. A Firestore counter transaction would remove it fully (later) |
 | Every save writes the whole record (last writer wins, no conflict detection); undo can overwrite a teammate's newer edit | `data/cloud.ts saveRecords`, `store.undo` | Alpha 2 |
 | Role changes, removals and invitations are synced best-effort from the browser after the member record is saved | `cloud.ts syncPeople` | Alpha 3 |
-| Rules allow removing or demoting the last owner; invitations never expire | `firestore.rules` | Alpha 3 |
+| ~~Rules allow removing or demoting the last owner; invitations never expire~~ | `firestore.rules` | Fixed in RC 1 (two owners removing each other at the same instant is still possible) |
 | Any member can write any field of projects, tasks, clients and activity | `firestore.rules` | Alpha 3 |
 | The client portal copy is only refreshed while an owner/admin has the app open | `cloud.ts publishPortals` | Beta 2 |
 | Images (logos, avatars, project pictures) are stored as data URLs inside Firestore documents (1 MB document limit) | settings, members, projects | Kept small and compressed; files are linked (Google Drive etc.), see Zero-cost plan |

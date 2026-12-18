@@ -37,7 +37,7 @@ export function milestoneEmail(m: Milestone) {
   return { to: contact?.email ?? '', subject, body: lines.join('\n'), href: `mailto:${encodeURIComponent(contact?.email ?? '')}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(lines.join('\n'))}` };
 }
 
-export function invoiceEmail(inv: Invoice, kind: 'send' | 'reminder') {
+export function invoiceMailParts(inv: Invoice, kind: 'send' | 'reminder') {
   const s = useStore.getState();
   const client = inv.clientId ? s.tables.clients[inv.clientId] : null;
   const contact = primaryContact(inv.clientId);
@@ -53,5 +53,10 @@ export function invoiceEmail(inv: Invoice, kind: 'send' | 'reminder') {
     'Thank you,',
     s.workspace.ownerName || s.workspace.name,
   ].join('\n');
-  return `mailto:${encodeURIComponent(contact?.email ?? '')}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
+  return { to: contact?.email ?? '', subject, body };
+}
+
+export function invoiceEmail(inv: Invoice, kind: 'send' | 'reminder') {
+  const m = invoiceMailParts(inv, kind);
+  return `mailto:${encodeURIComponent(m.to)}?subject=${encodeURIComponent(m.subject)}&body=${encodeURIComponent(m.body)}`;
 }

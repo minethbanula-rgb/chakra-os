@@ -1,0 +1,12 @@
+# Studio OS mail Worker. Free Cloudflare plan; Resend free tier sends the mail.
+# Secrets are never stored here:  wrangler secret put RESEND_API_KEY
+name = "studioos-mail"
+main = "src/index.ts"
+compatibility_date = "2026-01-01"
+
+[vars]
+FIREBASE_PROJECT_ID = "studio-os-30c75"
+ALLOWED_ORIGIN = "https://minethbanula-rgb.github.io"
+FROM_ADDRESS = "Studio OS <invoices@example.com>"   # a sender on the domain you verified in Resend
+# Staging: set TEST_RECIPIENT so every message goes to one inbox, whoever it was addressed to.
+TEST_RECIPIENT = ""

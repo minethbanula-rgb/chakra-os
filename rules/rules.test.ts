@@ -87,6 +87,14 @@ describe('roles', () => {
     await assertSucceeds(updateDoc(doc(owner(), 'workspaces', WS, 'roles', 'admin'), { role: 'owner' }));
   });
 
+  it('the last owner cannot demote or remove themselves, but ownership can be handed over', async () => {
+    await assertFails(updateDoc(doc(owner(), 'workspaces', WS, 'roles', 'owner'), { role: 'admin' }));
+    await assertFails(deleteDoc(doc(owner(), 'workspaces', WS, 'roles', 'owner')));
+    await assertFails(deleteDoc(doc(admin(), 'workspaces', WS, 'roles', 'owner')));
+    await assertSucceeds(updateDoc(doc(owner(), 'workspaces', WS, 'roles', 'admin'), { role: 'owner' }));
+    await assertSucceeds(updateDoc(doc(admin(), 'workspaces', WS, 'roles', 'owner'), { role: 'admin' }));
+  });
+
   it('people edit their own profile only', async () => {
     await assertSucceeds(updateDoc(doc(member(), 'workspaces', WS, 'members', 'm-member'), { name: 'Me', updatedAt: now }));
     await assertFails(updateDoc(doc(member(), 'workspaces', WS, 'members', 'm-admin'), { name: 'Hacked' }));
@@ -136,6 +144,15 @@ describe('invitations', () => {
     await assertSucceeds(accept(db, 'newuid'));
     await assertSucceeds(getDoc(doc(db, 'workspaces', WS, 'projects', 'p1')));
     await assertFails(getDoc(doc(db, 'workspaces', WS, 'invoices', 'i1')));
+  });
+
+  it('an expired invitation cannot be used, a renewed one can', async () => {
+    await env.withSecurityRulesDisabled(async (ctx) => {
+      await setDoc(doc(ctx.firestore(), 'invites', `${WS}_new@x.com`), { workspaceId: WS, email: 'new@x.com', role: 'member', memberId: 'm-new', expiresAt: '2020-01-01T00:00:00.000Z' });
+    });
+    await assertFails(accept(as('newuid', 'new@x.com'), 'newuid'));
+    await assertSucceeds(setDoc(doc(admin(), 'invites', `${WS}_new@x.com`), { workspaceId: WS, email: 'new@x.com', role: 'member', memberId: 'm-new', expiresAt: '2099-01-01T00:00:00.000Z' }));
+    await assertSucceeds(accept(as('newuid', 'new@x.com'), 'newuid'));
   });
 
   it('an unverified email cannot use the invitation', async () => {

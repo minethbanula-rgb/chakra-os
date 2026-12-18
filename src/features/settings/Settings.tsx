@@ -7,7 +7,8 @@ import { useLive, useMeId, useWorkspace, useTables } from '@/data/hooks';
 import { createRecord, removeRecord, replaceSnapshot, restoreRecord, setMe, snapshot, updateRecord, updateWorkspace, useStore } from '@/data/store';
 import { importV1, isV1 } from '@/data/importV1';
 import { sampleSnapshot } from '@/data/sample';
-import { formatDate } from '@/lib/dates';
+import { formatDate, today } from '@/lib/dates';
+import { DEFAULT_NUMBER_FORMAT, nextInvoiceNumber } from '@/lib/domain';
 import { CURRENCIES, formatMoney, fromMinor, toMinor } from '@/lib/money';
 import { Avatar, Badge, Button, EmptyState, Field, IconButton, InlineInput, Input, Modal, PageHeader, Panel, Select, cx, toast, useConfirm } from '@/components/ui';
 import { CloudPanel } from './CloudPanel';
@@ -50,6 +51,7 @@ export function Settings() {
 
 function Studio() {
   const ws = useWorkspace();
+  const tables = useTables();
   const fileRef = React.useRef<HTMLInputElement>(null);
   const onLogo = async (f: File | undefined) => {
     if (!f) return;
@@ -83,7 +85,8 @@ function Studio() {
           </Field>
           <Field label={`Monthly income target (${ws.currency})`}><InlineInput inputMode="decimal" value={ws.monthlyTargetMinor ? String(fromMinor(ws.monthlyTargetMinor)) : ''} placeholder="0" onCommit={(v) => updateWorkspace({ monthlyTargetMinor: toMinor(v || 0) })} /></Field>
           <Field label="Default tax %"><InlineInput inputMode="decimal" value={String(ws.taxDefault)} onCommit={(v) => updateWorkspace({ taxDefault: Math.max(0, Number(v) || 0) })} /></Field>
-          <Field label="Invoice prefix" hint="Numbers look like INV-2026-001"><InlineInput value={ws.invoicePrefix} onCommit={(v) => updateWorkspace({ invoicePrefix: v })} /></Field>
+          <Field label="Invoice prefix"><InlineInput value={ws.invoicePrefix} onCommit={(v) => updateWorkspace({ invoicePrefix: v })} /></Field>
+          <Field label="Invoice number format" hint={`Next: ${nextInvoiceNumber(tables, ws.invoicePrefix, today(), ws.invoiceNumberFormat)}. Use {prefix}, {year} and {seq:3} (digits).`}><InlineInput value={ws.invoiceNumberFormat ?? DEFAULT_NUMBER_FORMAT} onCommit={(v) => updateWorkspace({ invoiceNumberFormat: v.includes('{seq') ? v : DEFAULT_NUMBER_FORMAT })} /></Field>
           {ws.currency !== 'USD' && <Field label={`1 USD in ${ws.currency}`} hint="Used for USD subscriptions"><InlineInput inputMode="decimal" value={String(ws.fxUsd)} onCommit={(v) => updateWorkspace({ fxUsd: Number(v) || ws.fxUsd, fxUpdatedAt: new Date().toISOString() })} /></Field>}
         </div>
       </Panel>

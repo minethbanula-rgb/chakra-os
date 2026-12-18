@@ -1,7 +1,8 @@
 import type { ID, ISODate, Invoice, Milestone, Project, Subscription, Task, TaskStatus, Template, Minor, Draft } from './types';
 import { batch, createRecord, removeRecord, updateRecord, updateWorkspace, useStore, uid } from './store';
 import { addDays, addMonths, parseISODate, today } from '@/lib/dates';
-import { checklistOf, itemsOf, live, milestonesOf, nextInvoiceNumber, nextOccurrence, paymentsOf, statusFromPayments, totalsFor, invoiceMath } from '@/lib/domain';
+import { checklistOf, itemsOf, live, milestonesOf, nextInvoiceNumber, numberTaken, nextOccurrence, paymentsOf, statusFromPayments, totalsFor, invoiceMath } from '@/lib/domain';
+import { resolveTemplate } from '@/lib/invoiceTemplates';
 
 const S = () => useStore.getState();
 
@@ -163,7 +164,7 @@ export function createInvoice(opts: { clientId?: ID | null; projectId?: ID | nul
   return batch('Create invoice', () => {
     const inv = createRecord('invoices', {
       clientId: opts.clientId ?? project?.clientId ?? null, projectId: project?.id ?? null,
-      number: nextInvoiceNumber(s.tables, ws.invoicePrefix), issuedOn: today(), dueOn: addDays(today(), 14),
+      number: nextInvoiceNumber(s.tables, ws.invoicePrefix, today(), ws.invoiceNumberFormat), issuedOn: today(), dueOn: addDays(today(), 14),
       status: 'Draft', currency: ws.currency, taxRate: ws.taxDefault, advancePct: 0, notes: 'Thank you for your business.', sentAt: null,
     });
     if (project) {
@@ -186,19 +187,28 @@ export function duplicateInvoice(id: ID): Invoice | null {
   const src = s.tables.invoices[id];
   if (!src) return null;
   return batch('Duplicate invoice', () => {
-    const inv = createRecord('invoices', { ...src, id: uid(), number: nextInvoiceNumber(s.tables, s.workspace.invoicePrefix), issuedOn: today(), dueOn: addDays(today(), 14), status: 'Draft', sentAt: null } as Draft<'invoices'>);
+    const inv = createRecord('invoices', { ...src, id: uid(), number: nextInvoiceNumber(s.tables, s.workspace.invoicePrefix, today(), s.workspace.invoiceNumberFormat), issuedOn: today(), dueOn: addDays(today(), 14), status: 'Draft', sentAt: null } as Draft<'invoices'>);
     itemsOf(s.tables, id).forEach((it) => createRecord('invoiceItems', { invoiceId: inv.id, description: it.description, qty: it.qty, rateMinor: it.rateMinor, position: it.position }));
     return inv;
   });
 }
 
-export function sendInvoice(id: ID) {
-  const inv = S().tables.invoices[id];
+/** Send (finalise) an invoice. Two people can pick the same draft number while offline, so a clash is renumbered here.
+ *  The first send also freezes the studio details and template onto the invoice. Returns the number that was sent. */
+export function sendInvoice(id: ID): string | undefined {
+  const s = S();
+  const inv = s.tables.invoices[id];
   if (!inv) return;
-  batch(`Send ${inv.number}`, () => {
-    updateRecord('invoices', id, { status: inv.status === 'Draft' ? 'Sent' : inv.status, sentAt: new Date().toISOString() });
-    logActivity(`Sent ${inv.number}`, 'invoices', id);
+  const ws = s.workspace;
+  const number = numberTaken(s.tables, id, inv.number) ? nextInvoiceNumber(s.tables, ws.invoicePrefix, inv.issuedOn, ws.invoiceNumberFormat) : inv.number;
+  batch(`Send ${number}`, () => {
+    const patch: Partial<Invoice> = { status: inv.status === 'Draft' ? 'Sent' : inv.status, sentAt: new Date().toISOString() };
+    if (number !== inv.number) patch.number = number;
+    if (!inv.snapshot) patch.snapshot = { studio: { name: ws.name, address: ws.address, email: ws.email, website: ws.website }, template: resolveTemplate(ws) };
+    updateRecord('invoices', id, patch);
+    logActivity(`Sent ${number}`, 'invoices', id);
   });
+  return number;
 }
 
 function refreshInvoiceStatus(id: ID) {
