@@ -26,7 +26,7 @@ export function Settings() {
   return (
     <>
       <PageHeader title="Settings" sub="Your studio's details, how the app looks and the words it uses, your team and your data." />
-      <div className="-mx-4 mb-5 flex gap-6 overflow-x-auto border-b border-line px-4 md:mx-0 md:px-0">
+      <div className="-mx-4 mb-5 flex gap-5 overflow-x-auto border-b border-line px-4 md:mx-0 md:flex-wrap md:overflow-visible md:px-0">
         {TABS.filter(([k]) => k !== 'templates' || prefs.modules.templates).map(([k, label]) => (
           <NavLink key={k} to={k === 'studio' ? '/settings' : `/settings/${k}`} end className={() => cx('relative h-10 shrink-0 px-1 text-sm font-medium', tab === k ? 'text-ink after:absolute after:inset-x-0 after:-bottom-px after:h-0.5 after:bg-accent' : 'text-muted hover:text-ink')}>{label}</NavLink>
         ))}
