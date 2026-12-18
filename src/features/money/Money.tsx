@@ -2,7 +2,7 @@ import * as React from 'react';
 import { Link, NavLink, useNavigate } from 'react-router-dom';
 import { BarChart3, Download, FileDown, FileText, PieChart, Plus, Receipt, RefreshCw, Tags, Trash2, Upload, Users, Wallet } from 'lucide-react';
 import type { Subscription, Transaction, TxType } from '@/data/types';
-import { useLive, useTables, useWorkspace } from '@/data/hooks';
+import { useLive, useTables, useWorkspace, usePrefs } from '@/data/hooks';
 import { createInvoice, logSubscriptionCharge, refreshFx, subscriptionInStudioCurrency } from '@/data/actions';
 import { createRecord, removeRecord, updateRecord } from '@/data/store';
 import { addDays, daysBetween, formatDate, inRange, relativeDay, today, type Range } from '@/lib/dates';
@@ -13,12 +13,13 @@ import { SiteIcon, domainOf, readImageFile } from '@/components/SiteIcon';
 import { Badge, Button, Checkbox, EmptyState, Field, IconButton, Input, PageHeader, Panel, Segmented, Select, Sheet, Stat, StatusBadge, cx, toast } from '@/components/ui';
 
 export function MoneyTabs() {
+  const prefs = usePrefs();
   const tab = (to: string, label: string, end = false) => (
     <NavLink to={to} end={end} className={({ isActive }) => cx('relative h-10 shrink-0 px-1 text-sm font-medium', isActive ? 'text-ink after:absolute after:inset-x-0 after:-bottom-px after:h-0.5 after:bg-accent' : 'text-muted hover:text-ink')}>{label}</NavLink>
   );
   return (
     <div className="-mx-4 mb-5 flex gap-6 overflow-x-auto border-b border-line px-4 md:mx-0 md:px-0">
-      {tab('/money', 'Overview', true)}{tab('/money/invoices', 'Invoices')}{tab('/money/expenses', 'Income & expenses')}{tab('/money/subscriptions', 'Subscriptions')}{tab('/money/reports', 'Reports')}
+      {tab('/money', 'Overview', true)}{tab('/money/invoices', 'Invoices')}{tab('/money/expenses', 'Income & expenses')}{prefs.modules.subscriptions && tab('/money/subscriptions', 'Subscriptions')}{tab('/money/reports', 'Reports')}
     </div>
   );
 }
@@ -62,24 +63,23 @@ export function MoneyOverview() {
         <span className="text-[13px] text-muted">{r.label} · to date</span>
       </div>
       <div className="grid gap-4">
-        <section className="glass rounded-2xl">
-          <div className="border-b border-line px-5 py-3.5 text-[15px] font-medium">Net this {period === 'cycle' ? (ws.cycleStartDay === 1 ? 'month' : 'cycle') : period}</div>
-          <div className="px-5 py-6">
-            <div className="flex flex-wrap items-baseline gap-3">
-              <span className={cx('tabular text-[44px] font-medium leading-none tracking-[-0.04em] md:text-[56px]', cur.net < 0 && 'text-bad')}>{new Intl.NumberFormat('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(cur.net / 100)}</span>
-              <span className="text-[15px] text-muted">{ws.currency}</span>
-            </div>
-            <p className="mt-3 text-[14px] text-muted">{formatMoney(cur.income, ws.currency)} in · {formatMoney(cur.expense, ws.currency)} out{ws.monthlyTargetMinor && period === 'cycle' ? ` · ${Math.round((cur.income / ws.monthlyTargetMinor) * 100)}% of income target` : ''}</p>
-          </div>
-        </section>
         <Panel>
           <div className="grid grid-cols-2 divide-line max-sm:[&>*:nth-child(-n+2)]:border-b sm:grid-cols-4 sm:divide-x">
             <Stat label="Income" value={formatMoney(cur.income, ws.currency)} note={delta(cur.income, prev.income)} />
             <Stat label="Expenses" value={formatMoney(cur.expense, ws.currency)} note={delta(cur.expense, prev.expense)} />
             <Stat label="Net" value={formatMoney(cur.net, ws.currency)} tone={cur.net < 0 ? 'bad' : undefined} note={period === 'cycle' && ws.monthlyTargetMinor ? `Target ${formatMoney(ws.monthlyTargetMinor, ws.currency)} income` : undefined} />
-            <Stat label="Outstanding" value={formatMoney(outstanding, ws.currency)} note="Sent, not yet paid" tone={outstanding ? 'bad' : undefined} />
+            <Stat label="Outstanding" value={formatMoney(outstanding, ws.currency)} note="Sent, not yet paid" />
           </div>
         </Panel>
+        <div className="glass flex flex-wrap items-center justify-between gap-4 rounded-xl px-5 py-3">
+          {period === 'cycle' && ws.monthlyTargetMinor > 0 && (
+            <div className="min-w-[200px] flex-1">
+              <div className="flex flex-wrap justify-between gap-2 text-xs text-muted"><span>Income target</span><span className="tabular font-medium">{formatMoney(cur.income, ws.currency)} / {formatMoney(ws.monthlyTargetMinor, ws.currency)}</span></div>
+              <div role="progressbar" aria-label="Income target" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.max(0, Math.min(100, Math.round(cur.income / ws.monthlyTargetMinor * 100)))} className="mt-2 h-2 overflow-hidden rounded-full bg-subtle"><div className="h-full rounded-full bg-accent" style={{ width: `${Math.max(0, Math.min(100, cur.income / ws.monthlyTargetMinor * 100))}%` }} /></div>
+            </div>
+          )}
+          <Link to="/money/invoices" className="text-sm font-semibold text-accent hover:underline">Review unpaid invoices <span aria-hidden="true">→</span></Link>
+        </div>
         <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_320px]">
           <Panel icon={<BarChart3 />} title="Income and expenses">
             <BarChart data={bks} currency={ws.currency} target={period === 'cycle' ? 0 : 0} />
@@ -148,14 +148,19 @@ export function Invoices() {
   const tables = useTables();
   const ws = useWorkspace();
   const [f, setF] = React.useState<'open' | 'draft' | 'paid' | 'all'>('open');
+  const [query, setQuery] = React.useState('');
   const list = invoices
     .filter((i) => f === 'all' || (f === 'open' ? ['Sent', 'Partially paid'].includes(i.status) : f === 'draft' ? i.status === 'Draft' : i.status === 'Paid'))
-    .sort((a, b) => b.issuedOn.localeCompare(a.issuedOn) || b.number.localeCompare(a.number));
+    .filter((i) => `${i.number} ${i.clientId ? tables.clients[i.clientId]?.name ?? '' : ''}`.toLowerCase().includes(query.trim().toLowerCase()))
+    .sort((a, b) => f === 'open' ? (a.dueOn || '9999').localeCompare(b.dueOn || '9999') || a.number.localeCompare(b.number) : b.issuedOn.localeCompare(a.issuedOn) || b.number.localeCompare(a.number));
   return (
     <>
       <PageHeader title="Invoices" action={<NewInvoiceButton />} />
       <MoneyTabs />
-      <Segmented className="mb-4" value={f} onChange={setF} options={[{ value: 'open', label: 'Awaiting payment' }, { value: 'draft', label: 'Drafts' }, { value: 'paid', label: 'Paid' }, { value: 'all', label: 'All' }]} />
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+      <Segmented value={f} onChange={setF} options={[{ value: 'open', label: 'Awaiting payment' }, { value: 'draft', label: 'Drafts' }, { value: 'paid', label: 'Paid' }, { value: 'all', label: 'All' }]} />
+      <Input aria-label="Search invoices" placeholder="Search invoice or client" value={query} onChange={(e) => setQuery(e.target.value)} className="sm:max-w-[260px]" />
+      </div>
       <Panel bodyClass="overflow-x-auto">
         {list.length ? (
           <table className="w-full min-w-[620px] text-sm">
@@ -168,7 +173,7 @@ export function Invoices() {
                   <tr key={i.id} className="cursor-pointer hover:bg-subtle" onClick={() => (location.hash = `#/money/invoices/${i.id}`)}>
                     <td className="px-4 py-3 font-medium"><Link to={`/money/invoices/${i.id}`} onClick={(e) => e.stopPropagation()}>{i.number}</Link></td>
                     <td className="px-3">{i.clientId ? tables.clients[i.clientId]?.name : <span className="text-faint">No client</span>}</td>
-                    <td className={cx('px-3', st === 'Overdue' ? 'text-bad' : 'text-muted')}>{relativeDay(i.dueOn)}</td>
+                    <td className={cx('px-3', st === 'Overdue' ? 'font-medium text-bad' : 'text-muted')}>{formatDate(i.dueOn)}</td>
                     <td className="tabular px-3 text-right">{formatMoney(t.total, i.currency)}</td>
                     <td className="tabular px-3 text-right">{i.status === 'Paid' || i.status === 'Void' ? '—' : formatMoney(t.balance, i.currency)}</td>
                     <td className="px-4"><StatusBadge status={st} /></td>
@@ -178,7 +183,7 @@ export function Invoices() {
               })}
             </tbody>
           </table>
-        ) : <EmptyState icon={<FileText size={28} />} title={f === 'open' ? 'Nothing awaiting payment' : 'No invoices here'} text="Create invoices from a project to pull in its milestones." action={<NewInvoiceButton />} />}
+        ) : <EmptyState icon={<FileText size={28} />} title={query.trim() ? 'No invoices match your search' : f === 'open' ? 'Nothing awaiting payment' : 'No invoices here'} text={query.trim() ? 'Try a different invoice number or client.' : 'Create invoices from a project to pull in its milestones.'} action={<NewInvoiceButton />} />}
       </Panel>
     </>
   );
