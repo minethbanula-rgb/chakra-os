@@ -38,28 +38,19 @@ export function snoozeMenuDates() {
 }
 
 function SnoozeButton({ task }: { task: Task }) {
-  const [open, setOpen] = React.useState(false);
-  const ref = React.useRef<HTMLDivElement>(null);
-  React.useEffect(() => {
-    if (!open) return;
-    const h = (e: MouseEvent) => { if (!ref.current?.contains(e.target as Node)) setOpen(false); };
-    document.addEventListener('mousedown', h);
-    return () => document.removeEventListener('mousedown', h);
-  }, [open]);
   return (
-    <div ref={ref} className="relative">
-      <IconButton label="Snooze" onClick={(e) => { e.stopPropagation(); setOpen((o) => !o); }}><AlarmClock size={16} /></IconButton>
-      {open && (
-        <div className="anim-pop absolute right-0 top-10 z-20 w-40 rounded-xl border border-line-strong bg-elevated p-1 shadow-pop" onClick={(e) => e.stopPropagation()}>
-          {snoozeMenuDates().map((o) => (
-            <button key={o.label} className="flex w-full items-center justify-between rounded-lg px-3 py-2 text-left text-[13px] hover:bg-hover"
-              onClick={() => { snoozeTask(task.id, o.date); setOpen(false); toast(`Snoozed to ${relativeDay(o.date).toLowerCase()}`, { undo: true }); }}>
-              {o.label}<span className="text-xs text-faint">{relativeDay(o.date).slice(0, 3)}</span>
-            </button>
-          ))}
-        </div>
-      )}
-    </div>
+    <select aria-label={`Snooze ${task.title}`} value="" title="Reschedule task"
+      onClick={(e) => e.stopPropagation()}
+      onChange={(e) => {
+        const date = e.target.value;
+        if (!date) return;
+        snoozeTask(task.id, date);
+        toast(`Snoozed to ${relativeDay(date).toLowerCase()}`, { undo: true });
+      }}
+      className="h-8 max-w-[105px] cursor-pointer rounded-lg border border-line-strong bg-panel px-2 text-xs text-muted hover:text-ink">
+      <option value="">Snooze</option>
+      {snoozeMenuDates().map((o) => <option key={o.date} value={o.date}>{o.label}</option>)}
+    </select>
   );
 }
 
@@ -97,18 +88,18 @@ export function TaskRow({ task, showProject = true, showAssignee = true }: { tas
           {dx > 0 ? <><Check size={16} className="mr-1" />Done</> : <><AlarmClock size={16} className="mr-1" />Tomorrow</>}
         </div>
       )}
-      <div role="button" tabIndex={0} onClick={() => dx === 0 && openTask(task.id)} onKeyDown={(e) => e.key === 'Enter' && openTask(task.id)}
+      <div role="button" tabIndex={0} onClick={() => dx === 0 && openTask(task.id)} onKeyDown={(e) => { if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); openTask(task.id); } }}
         onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={onPointerUp} onPointerCancel={onPointerUp}
         style={{ transform: dx ? `translateX(${dx}px)` : undefined, background: dx ? 'var(--c-elevated)' : undefined, touchAction: 'pan-y' }}
         className="group relative flex min-h-14 cursor-pointer items-center gap-3 px-4 py-2.5 transition-colors hover:bg-hover">
         <Checkbox checked={done} label={done ? `Reopen ${task.title}` : `Complete ${task.title}`} onChange={(v) => (v ? completeWithToast(task) : setTaskStatus(task.id, 'To do'))} />
         <div className="min-w-0 flex-1">
-          <div className={cx('truncate text-sm', done && 'text-faint line-through')}>
+          <div className={cx('break-words text-sm font-medium', done && 'text-faint line-through')}>
             {task.priority === 'High' && !done && <span className="mr-1.5 inline-block h-2 w-2 rounded-full bg-bad align-middle" title="High priority" />}
             {task.title}
           </div>
           <div className="mt-0.5 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-xs text-muted">
-            {showProject && <span className="truncate">{project?.name ?? 'No project'}</span>}
+            {showProject && <span className="max-w-full break-words">{project?.name ?? 'No project'}</span>}
             {!done && <DueLabel task={task} />}
             {checklist.length > 0 && <span className="inline-flex items-center gap-1"><ListChecks size={12} />{checklist.filter((c) => c.done).length}/{checklist.length}</span>}
             {task.recurrence !== 'none' && <span className="inline-flex items-center gap-1"><Repeat size={12} />{task.recurrence}</span>}
@@ -116,7 +107,7 @@ export function TaskRow({ task, showProject = true, showAssignee = true }: { tas
           </div>
         </div>
         {showAssignee && task.assigneeId && <MemberAvatar id={task.assigneeId} fallbackName={memberName(task.assigneeId)} size={24} />}
-        {!done && <div className="hidden opacity-0 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100 md:block"><SnoozeButton task={task} /></div>}
+        {!done && <div className="shrink-0 opacity-80 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100"><SnoozeButton task={task} /></div>}
       </div>
     </div>
   );
