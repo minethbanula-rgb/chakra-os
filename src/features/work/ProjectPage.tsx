@@ -53,7 +53,7 @@ export function ProjectPage() {
       <div className="mb-5 flex flex-wrap items-start justify-between gap-3">
         <EditableProjectThumb project={p} size={52} />
         <div className="min-w-0 flex-1">
-          <InlineInput aria-label="Project name" value={p.name} onCommit={(v) => v.trim() && set({ name: v.trim() })} className="!h-auto !border-transparent !bg-transparent !px-0 !py-0 text-[22px] font-semibold tracking-tight !shadow-none hover:!border-line focus:!px-2" />
+          <InlineInput aria-label="Project name" value={p.name} onCommit={(v) => v.trim() && set({ name: v.trim() })} className="!h-auto !border-transparent !bg-transparent !px-0 !py-0 text-[27px] font-semibold tracking-tight !shadow-none hover:!border-line focus:!px-2" />
           <div className="mt-1 flex flex-wrap items-center gap-2 text-[13px] text-muted">
             {client ? <Link to={`/clients/${client.id}`} className="hover:text-ink hover:underline">{client.name}</Link> : <span>No client</span>}
             {p.dueOn && <span>· Due {formatDate(p.dueOn)}</span>}
