@@ -49,7 +49,7 @@ function SearchBox({ value, onChange, placeholder }: { value: string; onChange: 
   return (
     <div className="relative w-full sm:w-56">
       <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-faint" />
-      <Input value={value} onChange={(e) => onChange(e.target.value)} placeholder={placeholder} className="!h-8 pl-9" />
+      <Input value={value} onChange={(e) => onChange(e.target.value)} placeholder={placeholder} aria-label={placeholder} className="!h-9 pl-9" />
     </div>
   );
 }
@@ -99,12 +99,12 @@ export function Projects() {
   return (
     <>
       <PageHeader title={stage ? stageLabel(prefs, stage as Stage) : L.projects}
-        action={<>{stuck > 0 && <Link to="/shelf"><Button><Hourglass size={15} className="text-warn" />{stuck} sitting too long</Button></Link>}<Button variant="primary" onClick={() => openNewProject()}><Plus size={16} />New {L.project.toLowerCase()}</Button></>} />
+        action={<><Link to="/shelf" className="inline-flex h-10 items-center gap-2 rounded-lg border border-line-strong bg-panel px-3 text-sm font-medium hover:bg-subtle"><Hourglass size={15} className={stuck ? "text-warn" : "text-muted"} />{stuck ? `${stuck} need attention` : "Project health"}</Link><Button variant="primary" onClick={() => openNewProject()}><Plus size={16} />New {L.project.toLowerCase()}</Button></>} />
       <WorkTabs />
       <div className="mb-4 flex flex-wrap items-center gap-2">
         <Segmented value={view} onChange={setView} options={[{ value: 'board', label: viewLabel(Columns3, 'Board') }, { value: 'sheet', label: viewLabel(List, 'List') }]} />
         {stage ? <FilterChip label={`Stage: ${stageLabel(prefs, stage as Stage)}`} onClear={clearStage} />
-          : <Segmented size="sm" value={filter} onChange={setFilter} options={[{ value: 'open', label: 'Current' }, { value: 'archived', label: 'Archived' }, { value: 'all', label: 'All' }]} />}
+          : <Segmented size="sm" value={filter} onChange={setFilter} options={[{ value: 'open', label: 'Non-archived' }, { value: 'archived', label: 'Archived' }, { value: 'all', label: 'All' }]} />}
         <div className="ml-auto"><SearchBox value={q} onChange={setQ} placeholder={`Filter ${L.projects.toLowerCase()}`} /></div>
       </div>
       {!projects.length ? (
@@ -138,10 +138,10 @@ function ProjectCard({ p }: { p: Project }) {
     <article draggable onDragStart={(e) => { e.dataTransfer.setData('text/project', p.id); e.dataTransfer.effectAllowed = 'move'; }}
       onClick={() => nav(`/work/p/${p.id}`)} onKeyDown={(e) => e.key === 'Enter' && nav(`/work/p/${p.id}`)} tabIndex={0} role="link" aria-label={p.name}
       className="glass cursor-pointer rounded-xl p-3 transition-all hover:-translate-y-px hover:shadow-[0_6px_16px_-8px_rgb(0_0_0/0.25)] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-accent/20">
-      <div className="flex items-center gap-3">
-        <ProjectThumb project={p} size={38} />
+      <div className="flex items-start gap-2.5">
+        <ProjectThumb project={p} size={30} />
         <div className="min-w-0 flex-1">
-          <h3 className="truncate text-[14px] font-semibold leading-snug">{p.name}</h3>
+          <h3 className="break-words text-[14px] font-semibold leading-snug">{p.name}</h3>
           <p className="truncate text-[12.5px] text-muted">{p.clientId ? tables.clients[p.clientId]?.name : 'No client'}</p>
         </div>
       </div>
@@ -160,15 +160,15 @@ function ProjectBoard({ projects, onlyStage }: { projects: Project[]; onlyStage:
   const [over, setOver] = React.useState<Stage | null>(null);
   const stages = onlyStage ? [onlyStage] : (['Lead', 'Planning', 'In progress', 'Review', 'Delivered'] as Stage[]).filter((s) => !prefs.hiddenStages.includes(s) || projects.some((p) => p.stage === s));
   return (
-    <div className="-mx-4 flex snap-x snap-mandatory gap-3 overflow-x-auto px-4 pb-4 md:mx-0 md:px-0" style={{ display: 'grid', gridTemplateColumns: `repeat(${stages.length}, minmax(186px, 1fr))` }}>
+    <div className="-mx-4 flex snap-x snap-mandatory gap-3 overflow-x-auto px-4 pb-4 md:mx-0 md:px-0" style={{ display: 'grid', gridTemplateColumns: `repeat(${stages.length}, minmax(230px, 1fr))` }}>
       {stages.map((stage) => {
         const items = projects.filter((p) => p.stage === stage).sort((a, b) => shelfDays(b) - shelfDays(a));
         return (
           <section key={stage} aria-label={stageLabel(prefs, stage)}
             onDragOver={(e) => { e.preventDefault(); setOver(stage); }} onDragLeave={() => setOver(null)}
             onDrop={(e) => { e.preventDefault(); setOver(null); const id = e.dataTransfer.getData('text/project'); if (id) { updateRecord('projects', id, { stage }, `Move to ${stageLabel(prefs, stage)}`); toast(`Moved to ${stageLabel(prefs, stage)}`, { undo: true }); } }}
-            className={cx('flex min-w-0 snap-start flex-col gap-2.5 rounded-2xl p-1 transition-colors', over === stage && 'bg-accent-soft outline-2 outline-dashed outline-accent/40')}>
-            <ColumnHeader icon={STAGE_ICONS[stage]} label={stageLabel(prefs, stage)} count={items.length} onAdd={stage === 'Delivered' ? undefined : () => openNewProject()} addLabel={`New project in ${stageLabel(prefs, stage)}`} />
+            className={cx('flex min-w-0 snap-start flex-col gap-2.5 rounded-2xl border border-line bg-subtle/70 p-2 transition-colors', over === stage && 'bg-accent-soft outline-2 outline-dashed outline-accent/40')}>
+            <ColumnHeader icon={STAGE_ICONS[stage]} label={stageLabel(prefs, stage)} count={items.length} onAdd={stage === 'Delivered' ? undefined : () => openNewProject(null, stage)} addLabel={`New project in ${stageLabel(prefs, stage)}`} />
             {items.map((p) => <ProjectCard key={p.id} p={p} />)}
             {!items.length && <div className="rounded-xl border border-dashed border-line-strong px-3 py-8 text-center text-xs text-faint">Drop here</div>}
           </section>
