@@ -1,7 +1,7 @@
 import * as React from 'react';
 import {
   GoogleAuthProvider, createUserWithEmailAndPassword, onAuthStateChanged, sendEmailVerification, sendPasswordResetEmail,
-  signInWithEmailAndPassword, signInWithPopup, signInWithRedirect, signOut, updateProfile, type User,
+  getRedirectResult, signInWithEmailAndPassword, signInWithPopup, signInWithRedirect, signOut, updateProfile, type User,
 } from 'firebase/auth';
 import { Loader2, MailCheck } from 'lucide-react';
 import { AppMark } from '@/components/Brand';
@@ -27,9 +27,20 @@ export function authMessage(e: unknown): string {
     'auth/popup-closed-by-user': 'Google sign-in was closed before it finished.',
     'auth/unauthorized-domain': 'This web address isn\'t allowed to sign in yet. Add it in Firebase → Authentication → Settings → Authorized domains.',
     'auth/operation-not-allowed': 'This sign-in method is turned off. Enable it in Firebase → Authentication → Sign-in method.',
+    'auth/account-exists-with-different-credential': 'This email already has an account that uses a password. Sign in with your email and password instead (use "Forgot password?" if needed).',
+    'auth/popup-blocked': 'Your browser blocked the Google window. Allow pop-ups for this site, or open it in Chrome, Edge or Safari instead of an in-app browser.',
+    'auth/web-storage-unsupported': 'This browser blocks the storage sign-in needs. Turn off private mode or "block all cookies", or use another browser.',
+    'auth/user-disabled': 'This account has been disabled. Ask the studio owner.',
+    'auth/internal-error': 'Sign-in hit a temporary problem. Try again in a moment.',
+    'auth/requires-recent-login': 'Please sign in again.',
+    'auth/invalid-api-key': 'This build is set up with the wrong Firebase key. Tell the studio owner.',
     'permission-denied': 'You don\'t have access to that studio.',
+    'unavailable': 'Can\'t reach the server right now. Check your connection and try again.',
   };
-  return map[code] ?? (e instanceof Error ? e.message : String(e));
+  if (map[code]) return map[code];
+  const raw = e instanceof Error ? e.message : String(e);
+  // Unknown error: say what it was so it can be reported, instead of leaving people guessing.
+  return code ? `Sign-in problem (${code}). ${raw.replace(/^Firebase: /, '').replace(/\s*\(auth\/[^)]+\)\.?/, '')}`.trim() : raw;
 }
 
 /** Cloud mode: sign in, find (or create) the studio, then load it. */
@@ -37,6 +48,8 @@ export function CloudGate({ children }: { children: React.ReactNode }) {
   const [user, setUser] = React.useState<User | null | undefined>(undefined);
   const [phase, setPhase] = React.useState<Phase>({ kind: 'loading' });
   React.useEffect(() => onAuthStateChanged(auth!, setUser), []);
+  // After a Google sign-in by redirect, an error comes back here instead of from the button.
+  React.useEffect(() => { getRedirectResult(auth!).catch((e) => { setPhase({ kind: 'error', message: authMessage(e) }); }); }, []);
 
   const open = React.useCallback(async (u: User) => {
     setPhase({ kind: 'loading' });
@@ -123,8 +136,10 @@ function SignIn() {
     try { await signInWithPopup(auth!, provider); }
     catch (e2) {
       const code = (e2 as { code?: string }).code;
-      if (code === 'auth/popup-blocked' || code === 'auth/operation-not-supported-in-this-environment') await signInWithRedirect(auth!, provider);
-      else setErr(authMessage(e2));
+      if (code === 'auth/cancelled-popup-request') return; // a second click while the first window was open
+      if (code === 'auth/popup-blocked' || code === 'auth/operation-not-supported-in-this-environment') {
+        try { await signInWithRedirect(auth!, provider); } catch (e3) { setErr(authMessage(e3)); }
+      } else setErr(authMessage(e2));
     }
   };
   const reset = async () => {
