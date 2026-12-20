@@ -32,7 +32,6 @@ export function authMessage(e: unknown): string {
     'auth/web-storage-unsupported': 'This browser blocks the storage sign-in needs. Turn off private mode or "block all cookies", or use another browser.',
     'auth/user-disabled': 'This account has been disabled. Ask the studio owner.',
     'auth/internal-error': 'Sign-in hit a temporary problem. Try again in a moment.',
-    'auth/network-request-failed': 'Can\'t reach the server. Check your connection.',
     'auth/requires-recent-login': 'Please sign in again.',
     'auth/invalid-api-key': 'This build is set up with the wrong Firebase key. Tell the studio owner.',
     'permission-denied': 'You don\'t have access to that studio.',
