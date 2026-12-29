@@ -8,6 +8,7 @@
 export interface Env {
   RESEND_API_KEY: string;
   FIREBASE_PROJECT_ID: string;
+  /** One or more site addresses, separated by commas. */
   ALLOWED_ORIGIN: string;
   FROM_ADDRESS: string;
   TEST_RECIPIENT?: string;
@@ -72,10 +73,13 @@ async function isManager(env: Env, token: string, workspaceId: string, uid: stri
 
 export default {
   async fetch(req: Request, env: Env): Promise<Response> {
-    const cors = { 'access-control-allow-origin': env.ALLOWED_ORIGIN, 'access-control-allow-headers': 'authorization, content-type', 'access-control-allow-methods': 'POST, OPTIONS', vary: 'origin' };
+    const origin = req.headers.get('origin') ?? '';
+    const origins = env.ALLOWED_ORIGIN.split(',').map((o) => o.trim()).filter(Boolean);
+    const originOk = origins.includes(origin) || /^http:\/\/localhost(:\d+)?$/.test(origin);
+    const cors = { 'access-control-allow-origin': originOk ? origin : origins[0] ?? '', 'access-control-allow-headers': 'authorization, content-type', 'access-control-allow-methods': 'POST, OPTIONS', vary: 'origin' };
     if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: cors });
     if (req.method !== 'POST' || new URL(req.url).pathname !== '/send') return json({ error: 'Not found' }, 404, cors);
-    if (req.headers.get('origin') !== env.ALLOWED_ORIGIN && !req.headers.get('origin')?.startsWith('http://localhost')) return json({ error: 'Origin not allowed' }, 403, cors);
+    if (!originOk) return json({ error: 'Origin not allowed' }, 403, cors);
 
     const token = (req.headers.get('authorization') ?? '').replace(/^Bearer /i, '');
     const user = token ? await verifyFirebaseToken(token, env.FIREBASE_PROJECT_ID, await googleKeys()) : null;

@@ -13,6 +13,7 @@ import { defaultWorkspace, emptyTables, uid } from './store';
 import { buildPortal, sha256Hex, type PortalData } from '@/lib/portal';
 import { cloudConfigured } from './cloudConfig';
 import { changedFields } from '@/lib/diff';
+import { INVITE_DAYS } from './invites';
 
 export type { PortalData };
 export { sha256Hex };
@@ -34,8 +35,6 @@ export const db: Firestore | null = app
   : null;
 
 export const MONEY: CollectionName[] = ['invoices', 'invoiceItems', 'payments', 'transactions', 'subscriptions', 'portalLinks'];
-/** How long an invitation can be accepted. Re-saving the person renews it. */
-export const INVITE_DAYS = 14;
 const isManagerRole = (r: Role) => r === 'owner' || r === 'admin';
 type StoredLink = PortalLink & { tokenHash?: string };
 type StoredMember = Member & { userId?: string };
@@ -103,7 +102,8 @@ export function cloudBackend(workspaceId: ID, userId: ID, role: Role, fs: Firest
   const people = new Map<ID, StoredMember>();
   const links = new Map<ID, StoredLink>();
 
-  /** Invitations, role changes and removals ride along with people records (owners/admins only). Best effort. */
+  /** Invitations, role changes and removals ride along with people records (owners/admins only).
+      The person record is already saved, so a failure here is reported rather than thrown. */
   async function syncPeople(changed: Member[]) {
     if (!manager) return;
     for (const m of changed) {
@@ -118,13 +118,18 @@ export function cloudBackend(workspaceId: ID, userId: ID, role: Role, fs: Firest
         const linked = prev?.userId;
         if (linked && m.deletedAt && !prev?.deletedAt) await deleteDoc(doc(store, 'workspaces', workspaceId, 'roles', linked));
         else if (linked && !m.deletedAt && prev && prev.role !== m.role) await setDoc(doc(store, 'workspaces', workspaceId, 'roles', linked), { role: m.role }, { merge: true });
-      } catch { /* the person record is saved; this is retried on their next edit */ }
+      } catch (e) {
+        const why = (e as { code?: string }).code === 'permission-denied' ? 'the server refused it. Check your role, and that the latest security rules are published' : e instanceof Error ? e.message : String(e);
+        const what = m.status === 'Invited' && !m.deletedAt ? `The invitation for ${m.name} was not saved` : `Access for ${m.name} was not updated`;
+        window.dispatchEvent(new CustomEvent('chakra:toast', { detail: { text: `${what}: ${why}.`, tone: 'danger' } }));
+      }
     }
   }
 
   return {
     kind: 'cloud',
     workspaceId,
+    role,
     async load() {
       const wsSnap = await getDoc(wsRef);
       if (!wsSnap.exists()) throw new Error('This studio no longer exists or you were removed from it.');
@@ -243,24 +248,39 @@ export function cloudBackend(workspaceId: ID, userId: ID, role: Role, fs: Firest
 
 export interface Membership { workspaceId: ID; role: Role; name: string }
 
-/** Accept invitations sent to this (verified) email, then list the studios this account belongs to. */
-export async function myStudios(user: User): Promise<Membership[]> {
+/** Accept invitations sent to this (verified) email, then list the studios this account belongs to.
+    `joined` is a studio joined just now; `problem` says why an invitation could not be used. */
+export async function myStudios(user: User): Promise<{ studios: Membership[]; joined: ID | null; problem: string }> {
   const fs = db!;
   const email = (user.email ?? '').toLowerCase();
   const userRef = doc(fs, 'users', user.uid);
+  let joined: ID | null = null;
+  let problem = '';
   if (email && user.emailVerified) {
-    const invites = await getDocs(query(collection(fs, 'invites'), where('email', '==', email)));
-    for (const inv of invites.docs) {
+    // The token can still say "unverified" right after confirming; the rules read the token, so refresh it.
+    if ((await user.getIdTokenResult()).claims.email_verified !== true) await user.getIdToken(true);
+    // A problem reading invitations must not lock people out of studios they already belong to.
+    const invites = await getDocs(query(collection(fs, 'invites'), where('email', '==', email))).catch((e: unknown) => {
+      console.error('Reading invitations failed', e);
+      problem = 'Your invitations could not be checked. Try again, or ask your studio owner to publish the latest security rules.';
+      return null;
+    });
+    for (const inv of invites?.docs ?? []) {
       const { workspaceId, role, memberId, expiresAt } = inv.data() as { workspaceId: ID; role: Role; memberId: ID; expiresAt?: string };
-      if (expiresAt && Date.parse(expiresAt) < Date.now()) continue; // expired: ask the studio to invite again
+      if (expiresAt && Date.parse(expiresAt) < Date.now()) { problem = 'Your invitation has expired. Ask your studio owner to send it again.'; continue; }
       try {
         const b = writeBatch(fs);
         b.set(doc(fs, 'workspaces', workspaceId, 'roles', user.uid), { role, email, joinedAt: new Date().toISOString() });
         b.update(doc(fs, 'workspaces', workspaceId, 'members', memberId), { userId: user.uid, status: 'Active', updatedAt: new Date().toISOString() });
         await b.commit();
         await setDoc(userRef, { workspaces: arrayUnion(workspaceId) }, { merge: true });
+        joined = workspaceId;
         await deleteDoc(inv.ref).catch(() => undefined);
-      } catch { /* invitation withdrawn or already accepted */ }
+      } catch (e) {
+        // Withdrawn, or already accepted (then the studio is in the list below).
+        console.error('Accepting an invitation failed', e);
+        problem = 'Your invitation could not be accepted. Ask your studio owner to send it again.';
+      }
     }
   }
   const index = await getDoc(userRef);
@@ -274,7 +294,7 @@ export async function myStudios(user: User): Promise<Membership[]> {
       out.push({ workspaceId: id, role: r.data().role as Role, name: String(w.data()?.name ?? 'Studio') });
     } catch { /* removed from this studio */ }
   }
-  return out;
+  return { studios: out, joined, problem };
 }
 
 /** A new studio with this account as owner, in one batch (the rules check it that way). */
