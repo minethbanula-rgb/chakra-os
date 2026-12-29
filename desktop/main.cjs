@@ -4,12 +4,13 @@ const { app, BrowserWindow, shell, Menu } = require('electron');
 const path = require('node:path');
 
 const APP_URL = process.env.STUDIOOS_URL || 'https://minethbanula-rgb.github.io/chakra-os/';
-const ORIGIN = new URL(APP_URL).origin;
+// GitHub Pages forwards the first address to the custom domain, so both count as the app.
+const ORIGINS = [new URL(APP_URL).origin, 'https://studio.chakravisuals.com'];
 // Sign-in with Google opens Google's and Firebase's pages; everything else leaves the app for the real browser.
 const AUTH_HOSTS = ['accounts.google.com', 'firebaseapp.com', 'web.app'];
 
 function allowed(url) {
-  try { const u = new URL(url); return u.origin === ORIGIN || AUTH_HOSTS.some((h) => u.hostname === h || u.hostname.endsWith(`.${h}`)); } catch { return false; }
+  try { const u = new URL(url); return ORIGINS.includes(u.origin) || AUTH_HOSTS.some((h) => u.hostname === h || u.hostname.endsWith(`.${h}`)); } catch { return false; }
 }
 
 function createWindow() {

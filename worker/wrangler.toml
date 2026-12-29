@@ -6,7 +6,7 @@ compatibility_date = "2026-01-01"
 
 [vars]
 FIREBASE_PROJECT_ID = "studio-os-30c75"
-ALLOWED_ORIGIN = "https://minethbanula-rgb.github.io"
+ALLOWED_ORIGIN = "https://studio.chakravisuals.com,https://minethbanula-rgb.github.io"
 FROM_ADDRESS = "Studio OS <invoices@example.com>"   # a sender on the domain you verified in Resend
 # Staging: set TEST_RECIPIENT so every message goes to one inbox, whoever it was addressed to.
 TEST_RECIPIENT = ""

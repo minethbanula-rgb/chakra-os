@@ -2,7 +2,7 @@ import * as React from 'react';
 import { Link, NavLink, Outlet, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import {
   Home, FolderKanban, Users, Wallet, Settings, Search, Plus, Cloud, CloudAlert, CloudOff, CloudUpload, Loader2, Moon, Sun, CheckSquare,
-  ChevronDown, ChevronsLeft, ChevronsRight, ArrowLeft, Folder, type LucideIcon,
+  ChevronDown, ChevronsLeft, ChevronsRight, ArrowLeft, Folder, LogOut, type LucideIcon,
 } from 'lucide-react';
 import type { Stage, TaskStatus } from '@/data/types';
 import { useStore, updateWorkspace } from '@/data/store';
@@ -13,6 +13,7 @@ import { TaskPanel } from '@/features/tasks';
 import { QuickAdd, CommandPalette, NewProjectDialog, NewClientDialog } from '@/features/global';
 import { inkOn, isHex, stageLabel, statusLabel } from '@/lib/prefs';
 import { today } from '@/lib/dates';
+import { signOutHere } from '@/lib/session';
 
 
 const NAV_KEYS: Record<string, string> = { t: '/', w: '/work', c: '/clients', m: '/money', s: '/settings', k: '/work/tasks' };
@@ -143,6 +144,7 @@ function Sidebar({ collapsed, setCollapsed }: { collapsed: boolean; setCollapsed
   const overdue = tasks.filter((x) => x.status !== 'Done' && x.dueOn && x.dueOn < t && (!meId || x.assigneeId === meId || !x.assigneeId)).length;
   const L = prefs.labels;
   const name = me?.name || ws.ownerName || 'You';
+  const cloud = useStore((s) => s.backend?.kind === 'cloud');
 
   return (
     <aside className={cx('studio-sidebar no-print hidden shrink-0 flex-col border-r border-line bg-sidebar transition-[width] duration-300 ease-out md:flex', collapsed ? 'w-[68px]' : 'w-[232px]')}>
@@ -166,7 +168,8 @@ function Sidebar({ collapsed, setCollapsed }: { collapsed: boolean; setCollapsed
 
       <div className="mt-auto grid gap-1 px-3 pb-3">
         <NavItem to="/settings" label="Settings" icon={Settings} active={pathname.startsWith('/settings') && pathname !== '/settings/profile'} collapsed={collapsed} />
-        <div className={cx('flex items-center justify-between px-2.5 pt-1', collapsed && 'flex-col gap-1 px-0')}><SyncBadge compact={collapsed} /><ThemeToggle /></div>
+        <div className={cx('flex items-center justify-between px-2.5 pt-1', collapsed && 'flex-col gap-1 px-0')}><SyncBadge compact={collapsed} /><div className={cx('flex items-center', collapsed && 'flex-col')}><ThemeToggle />
+          {cloud && <button aria-label="Sign out" title="Sign out" onClick={signOutHere} className="grid h-8 w-8 place-items-center rounded-lg text-muted hover:bg-hover hover:text-ink"><LogOut size={16} /></button>}</div></div>
       </div>
       <Link to="/settings/profile" className={cx('m-3 mt-1 flex items-center gap-3 rounded-xl border border-line bg-panel p-2.5 hover:bg-hover', collapsed && 'justify-center p-1.5')}>
         <Avatar name={name} src={me?.avatar} size={30} />

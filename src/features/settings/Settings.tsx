@@ -1,6 +1,6 @@
 import * as React from 'react';
 import { useNavigate, useParams, NavLink } from 'react-router-dom';
-import { Building2, Camera, CircleUser, DatabaseBackup, Download, LayoutTemplate, Mail, Palette, Plus, RotateCcw, Smartphone, Trash2, Upload, Users, Wallet } from 'lucide-react';
+import { Building2, Camera, CircleUser, DatabaseBackup, Download, LayoutTemplate, LogOut, Mail, Palette, Plus, RotateCcw, Smartphone, Trash2, Upload, Users, Wallet } from 'lucide-react';
 import type { Role, Snapshot, Template, TemplateItem, Member } from '@/data/types';
 import { ROLES, PRIORITIES } from '@/data/types';
 import { useLive, useMeId, useWorkspace, useTables } from '@/data/hooks';
@@ -12,6 +12,8 @@ import { DEFAULT_NUMBER_FORMAT, nextInvoiceNumber } from '@/lib/domain';
 import { CURRENCIES, formatMoney, fromMinor, toMinor } from '@/lib/money';
 import { Avatar, Badge, Button, EmptyState, Field, IconButton, InlineInput, Input, Modal, PageHeader, Panel, Select, cx, toast, useConfirm } from '@/components/ui';
 import { CloudPanel } from './CloudPanel';
+import { InviteDialog } from './InviteDialog';
+import { signOutHere } from '@/lib/session';
 import { AppMark } from '@/components/Brand';
 import { Customize } from './Customize';
 import { AboutButton } from './About';
@@ -103,18 +105,29 @@ function Team() {
   const cloud = useStore((s) => s.backend?.kind === 'cloud');
   const [f, setF] = React.useState({ name: '', email: '', role: 'member' as Role, title: '' });
   const [open, setOpen] = React.useState(false);
+  const [inviting, setInviting] = React.useState<Member | null>(null);
+  // The server enforces this too: members can't manage people, and only owners can make or change owners.
+  const myRole = useStore((s) => s.backend?.role);
+  const canManage = !cloud || myRole === 'owner' || myRole === 'admin';
+  const canOwn = !cloud || myRole === 'owner';
+  const roleOptions = (current?: Role) => ROLES.filter((r) => canOwn || r !== 'owner' || r === current).map((r) => ({ value: r, label: r[0].toUpperCase() + r.slice(1) }));
   const add = (e: React.FormEvent) => {
     e.preventDefault();
     if (!f.name.trim()) return;
-    createRecord('members', { name: f.name.trim(), email: f.email.trim().toLowerCase(), role: f.role, title: f.title, avatar: null, status: cloud && f.email ? 'Invited' : 'Active' }, `Add ${f.name}`);
+    const email = f.email.trim().toLowerCase();
+    if (email && members.some((m) => m.email.toLowerCase() === email)) return toast(`${email} is already on the team`, { tone: 'danger' });
+    const person = createRecord('members', { name: f.name.trim(), email, role: f.role, title: f.title, avatar: null, status: cloud && email ? 'Invited' : 'Active' }, `Add ${f.name}`);
     setF({ name: '', email: '', role: 'member', title: '' });
     setOpen(false);
-    toast(cloud && f.email ? `Invite saved. ${f.name} can join by signing in with Google or creating an account with ${f.email}.` : `Added ${f.name}`);
+    if (cloud && email) setInviting(person);
+    else toast(`Added ${f.name}`);
   };
+  // Saving the person again renews the invitation for another 14 days.
+  const resend = (m: Member) => { updateRecord('members', m.id, { updatedAt: new Date().toISOString() }); setInviting(m); };
   const owners = members.filter((m) => m.role === 'owner').length;
   return (
     <div className="grid max-w-3xl gap-4">
-      <Panel icon={<Users />} title="Team" action={<Button size="sm" onClick={() => setOpen(true)}><Plus size={14} />Add person</Button>}>
+      <Panel icon={<Users />} title="Team" action={canManage && <Button size="sm" onClick={() => setOpen(true)}><Plus size={14} />Add person</Button>}>
         <div className="divide-y divide-line">
           {members.map((m: Member) => (
             <div key={m.id} className="flex flex-wrap items-center gap-3 px-4 py-3">
@@ -123,9 +136,10 @@ function Team() {
                 <div className="flex items-center gap-2 text-sm font-medium">{m.name}{m.id === meId && <Badge tone="accent">You</Badge>}{m.status === 'Invited' && <Badge tone="info">Invited</Badge>}</div>
                 <div className="text-xs text-muted">{[m.title, m.email].filter(Boolean).join(' · ') || 'No email'}</div>
               </div>
-              <Select aria-label="Role" value={m.role} disabled={m.role === 'owner' && owners === 1} onChange={(e) => updateRecord('members', m.id, { role: e.target.value as Role })} options={ROLES.map((r) => ({ value: r, label: r[0].toUpperCase() + r.slice(1) }))} className="!h-9 !w-32" />
+              {cloud && canManage && m.status === 'Invited' && m.email && <Button size="sm" onClick={() => resend(m)}><Mail size={14} />Send invite</Button>}
+              <Select aria-label="Role" value={m.role} disabled={!canManage || (m.role === 'owner' && (owners === 1 || !canOwn))} onChange={(e) => updateRecord('members', m.id, { role: e.target.value as Role })} options={roleOptions(m.role)} className="!h-9 !w-32" />
               {!cloud && m.id !== meId && <Button size="sm" variant="ghost" onClick={() => setMe(m.id)} title="Use this person for My work on Today">This is me</Button>}
-              <IconButton label="Remove" disabled={m.role === 'owner' && owners === 1} onClick={() => { removeRecord('members', m.id, `Remove ${m.name}`); toast(`${m.name} removed`, { undo: true }); }}><Trash2 size={15} /></IconButton>
+              <IconButton label="Remove" disabled={!canManage || (m.role === 'owner' && (owners === 1 || !canOwn))} onClick={() => { removeRecord('members', m.id, `Remove ${m.name}`); toast(`${m.name} removed`, { undo: true }); }}><Trash2 size={15} /></IconButton>
             </div>
           ))}
           {!members.length && <EmptyState title="Just you so far" text="Add teammates to assign tasks to them." />}
@@ -143,10 +157,11 @@ function Team() {
         <form id="member-form" onSubmit={add} className="grid gap-3 sm:grid-cols-2">
           <Field label="Name"><Input autoFocus value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} /></Field>
           <Field label="Email" hint={cloud ? 'They sign in with this email' : undefined}><Input type="email" value={f.email} onChange={(e) => setF({ ...f, email: e.target.value })} /></Field>
-          <Field label="Role"><Select value={f.role} onChange={(e) => setF({ ...f, role: e.target.value as Role })} options={ROLES.map((r) => ({ value: r, label: r[0].toUpperCase() + r.slice(1) }))} /></Field>
+          <Field label="Role"><Select value={f.role} onChange={(e) => setF({ ...f, role: e.target.value as Role })} options={roleOptions()} /></Field>
           <Field label="Title"><Input value={f.title} onChange={(e) => setF({ ...f, title: e.target.value })} placeholder="e.g. Designer" /></Field>
         </form>
       </Modal>
+      <InviteDialog member={inviting} onClose={() => setInviting(null)} />
     </div>
   );
 }
@@ -204,6 +219,14 @@ function Profile() {
           <Field label="Email" hint={cloud ? 'You sign in with this email.' : undefined} className="sm:col-span-2"><InlineInput type="email" disabled={cloud} value={me.email} onCommit={(v) => set({ email: v.trim().toLowerCase() })} /></Field>
         </div>
       </Panel>
+      {cloud && (
+        <Panel>
+          <div className="flex flex-wrap items-center justify-between gap-3 p-5 text-[13px]">
+            <span className="text-muted">Signed in as {me.email} on this device.</span>
+            <Button size="sm" onClick={signOutHere}><LogOut size={14} />Sign out</Button>
+          </div>
+        </Panel>
+      )}
       {!cloud && members.length > 1 && (
         <Panel>
           <div className="flex flex-wrap items-center justify-between gap-3 p-5 text-[13px]">

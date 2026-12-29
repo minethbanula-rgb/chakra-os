@@ -1,7 +1,7 @@
 import * as React from 'react';
 import {
   GoogleAuthProvider, createUserWithEmailAndPassword, onAuthStateChanged, sendEmailVerification, sendPasswordResetEmail,
-  signInWithEmailAndPassword, signInWithPopup, signInWithRedirect, signOut, updateProfile, type User,
+  getRedirectResult, signInWithEmailAndPassword, signInWithPopup, signInWithRedirect, signOut, updateProfile, type User,
 } from 'firebase/auth';
 import { Loader2, MailCheck } from 'lucide-react';
 import { AppMark } from '@/components/Brand';
@@ -10,7 +10,7 @@ import { auth, cloudBackend, createStudio, myStudios, publishPortals } from '@/d
 import { initStore, useStore } from '@/data/store';
 import { Button, Field, Input, Segmented } from '@/components/ui';
 
-type Phase = { kind: 'loading' } | { kind: 'signin' } | { kind: 'create' } | { kind: 'ready' } | { kind: 'error'; message: string };
+type Phase = { kind: 'loading' } | { kind: 'signin' } | { kind: 'create'; problem: string } | { kind: 'ready' } | { kind: 'error'; message: string };
 
 /** Friendly words for the Firebase Auth errors people actually hit. */
 export function authMessage(e: unknown): string {
@@ -25,11 +25,33 @@ export function authMessage(e: unknown): string {
     'auth/too-many-requests': 'Too many attempts. Wait a few minutes and try again.',
     'auth/network-request-failed': 'Can\'t reach the server. Check your connection.',
     'auth/popup-closed-by-user': 'Google sign-in was closed before it finished.',
-    'auth/unauthorized-domain': 'This web address isn\'t allowed to sign in yet. Add it in Firebase → Authentication → Settings → Authorized domains.',
+    'auth/unauthorized-domain': 'Google sign-in isn\'t allowed from ' + location.hostname + ' yet. Studio owner: add it in Firebase → Authentication → Settings → Authorized domains.',
     'auth/operation-not-allowed': 'This sign-in method is turned off. Enable it in Firebase → Authentication → Sign-in method.',
+    'auth/account-exists-with-different-credential': 'This email already has an account that uses a password. Sign in with your email and password instead (use "Forgot password?" if needed).',
+    'auth/popup-blocked': 'Your browser blocked the Google window. Allow pop-ups for this site, or open it in Chrome, Edge or Safari instead of an in-app browser.',
+    'auth/web-storage-unsupported': 'This browser blocks the storage sign-in needs. Turn off private mode or "block all cookies", or use another browser.',
+    'auth/user-disabled': 'This account has been disabled. Ask the studio owner.',
+    'auth/internal-error': 'Sign-in hit a temporary problem. Try again in a moment.',
+    'auth/requires-recent-login': 'Please sign in again.',
+    'auth/invalid-api-key': 'This build is set up with the wrong Firebase key. Tell the studio owner.',
     'permission-denied': 'You don\'t have access to that studio.',
+    'unavailable': 'Can\'t reach the server right now. Check your connection and try again.',
   };
-  return map[code] ?? (e instanceof Error ? e.message : String(e));
+  if (map[code]) return map[code];
+  const raw = e instanceof Error ? e.message : String(e);
+  // Unknown error: say what it was so it can be reported, instead of leaving people guessing.
+  return code ? `Sign-in problem (${code}). ${raw.replace(/^Firebase: /, '').replace(/\s*\(auth\/[^)]+\)\.?/, '')}`.trim() : raw;
+}
+
+/** Send the confirmation email. Firebase refuses a return link to a domain that isn't on its list; the email
+    matters more than the link back, so send it without one. */
+export async function sendConfirmation(user: User) {
+  try { await sendEmailVerification(user, { url: location.href.split('#')[0] }); }
+  catch (e) {
+    const code = (e as { code?: string }).code;
+    if (code !== 'auth/unauthorized-continue-uri' && code !== 'auth/invalid-continue-uri') throw e;
+    await sendEmailVerification(user);
+  }
 }
 
 /** Cloud mode: sign in, find (or create) the studio, then load it. */
@@ -37,13 +59,16 @@ export function CloudGate({ children }: { children: React.ReactNode }) {
   const [user, setUser] = React.useState<User | null | undefined>(undefined);
   const [phase, setPhase] = React.useState<Phase>({ kind: 'loading' });
   React.useEffect(() => onAuthStateChanged(auth!, setUser), []);
+  // After a Google sign-in by redirect, an error comes back here instead of from the button.
+  React.useEffect(() => { getRedirectResult(auth!).catch((e) => { setPhase({ kind: 'error', message: authMessage(e) }); }); }, []);
 
   const open = React.useCallback(async (u: User) => {
     setPhase({ kind: 'loading' });
     try {
-      const studios = await myStudios(u);
-      if (!studios.length) return setPhase({ kind: 'create' });
-      const preferred = localStorage.getItem('chakra-workspace');
+      const { studios, joined, problem } = await myStudios(u);
+      if (!studios.length) return setPhase({ kind: 'create', problem });
+      // Someone who just accepted an invitation goes to that studio, even if they have one of their own.
+      const preferred = joined ?? localStorage.getItem('chakra-workspace');
       const pick = studios.find((s) => s.workspaceId === preferred) ?? studios[0];
       localStorage.setItem('chakra-workspace', pick.workspaceId);
       await initStore(cloudBackend(pick.workspaceId, u.uid, pick.role));
@@ -70,7 +95,11 @@ export function CloudGate({ children }: { children: React.ReactNode }) {
     void open(user);
   }, [user, open]);
 
-  const retry = async () => { if (!user) return; await user.reload(); await user.getIdToken(true); void open(auth!.currentUser!); };
+  const retry = async () => {
+    if (!user) return location.reload();
+    try { await user.reload(); await user.getIdToken(true); } catch (e) { return setPhase({ kind: 'error', message: authMessage(e) }); }
+    void open(auth!.currentUser!);
+  };
 
   if (phase.kind === 'ready') return <>{children}</>;
   return (
@@ -79,7 +108,7 @@ export function CloudGate({ children }: { children: React.ReactNode }) {
         <div className="mb-6 flex items-center gap-3"><AppMark size={40} letter={BUILD_APP_NAME} /><div><div className="text-lg font-semibold">{BUILD_APP_NAME}</div><div className="text-[13px] text-muted">Projects, clients and money for creative studios</div></div></div>
         {phase.kind === 'loading' && <div className="flex items-center gap-2 text-muted"><Loader2 className="animate-spin" size={18} />Loading your studio…</div>}
         {phase.kind === 'signin' && <SignIn />}
-        {phase.kind === 'create' && user && <CreateStudio user={user} onDone={() => open(user)} onRecheck={retry} />}
+        {phase.kind === 'create' && user && <CreateStudio user={user} problem={phase.problem} onDone={() => open(user)} onRecheck={retry} />}
         {phase.kind === 'error' && (
           <div className="grid gap-3 rounded-xl border border-bad/30 bg-bad-soft p-4 text-sm text-bad">
             <p>{phase.message}</p>
@@ -109,7 +138,7 @@ function SignIn() {
         if (password.length < 8) throw Object.assign(new Error(''), { code: 'auth/weak-password' });
         const cred = await createUserWithEmailAndPassword(auth!, mail, password);
         if (name.trim()) await updateProfile(cred.user, { displayName: name.trim() });
-        await sendEmailVerification(cred.user, { url: location.href.split('#')[0] }).catch(() => undefined);
+        await sendConfirmation(cred.user).catch(() => undefined); // can be resent from the next screen
       } else {
         await signInWithEmailAndPassword(auth!, mail, password);
       }
@@ -123,8 +152,11 @@ function SignIn() {
     try { await signInWithPopup(auth!, provider); }
     catch (e2) {
       const code = (e2 as { code?: string }).code;
-      if (code === 'auth/popup-blocked' || code === 'auth/operation-not-supported-in-this-environment') await signInWithRedirect(auth!, provider);
-      else setErr(authMessage(e2));
+      if (code === 'auth/cancelled-popup-request') return; // a second click while the first window was open
+      // Not for a blocked popup: browsers that separate storage per site lose a redirect sign-in without an error.
+      if (code === 'auth/operation-not-supported-in-this-environment') {
+        try { await signInWithRedirect(auth!, provider); } catch (e3) { setErr(authMessage(e3)); }
+      } else setErr(authMessage(e2));
     }
   };
   const reset = async () => {
@@ -158,7 +190,7 @@ function SignIn() {
   );
 }
 
-function CreateStudio({ user, onDone, onRecheck }: { user: User; onDone: () => void; onRecheck: () => void }) {
+function CreateStudio({ user, problem, onDone, onRecheck }: { user: User; problem: string; onDone: () => void; onRecheck: () => void }) {
   const [name, setName] = React.useState('');
   const [owner, setOwner] = React.useState(user.displayName ?? '');
   const [busy, setBusy] = React.useState(false);
@@ -175,13 +207,18 @@ function CreateStudio({ user, onDone, onRecheck }: { user: User; onDone: () => v
   };
   return (
     <div className="grid gap-3">
+      {problem && (
+        <div role="alert" className="grid gap-2 rounded-xl border border-bad/30 bg-bad-soft p-4 text-[13px] text-bad">
+          <p>{problem}</p><Button size="sm" className="justify-self-start" onClick={onRecheck}>Try again</Button>
+        </div>
+      )}
       {!user.emailVerified && (
         <div className="glass grid gap-2 rounded-2xl p-4 text-[13px]">
           <div className="flex items-center gap-2 font-medium"><MailCheck size={16} className="text-accent" />Confirm {user.email}</div>
           <p className="text-muted">If your studio invited you, open the confirmation link we emailed, then press "I've confirmed". Not invited? Create your studio below.</p>
           <div className="flex flex-wrap gap-2">
             <Button size="sm" variant="primary" onClick={onRecheck}>I've confirmed</Button>
-            <Button size="sm" disabled={sent} onClick={async () => { try { await sendEmailVerification(user, { url: location.href.split('#')[0] }); setSent(true); } catch (e2) { setErr(authMessage(e2)); } }}>{sent ? 'Sent' : 'Resend email'}</Button>
+            <Button size="sm" disabled={sent} onClick={async () => { try { await sendConfirmation(user); setSent(true); } catch (e2) { setErr(authMessage(e2)); } }}>{sent ? 'Sent' : 'Resend email'}</Button>
           </div>
         </div>
       )}

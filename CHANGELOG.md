@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+- **Invitations are actually sent.** Adding someone opens a ready-written invitation to email or copy (sent directly when the mail Worker is set up). **Send invite** on a pending person renews and resends it. A refused or expired invitation now says so instead of failing silently, and accepting one opens that studio.
+- **Sign out** is in the sidebar, Settings → Profile and the first-run screen, not only in Data & sync.
+- **Sign-in**: clearer errors. A problem reading invitations no longer blocks sign-in, and the confirmation email still goes out when the site's domain isn't on Firebase's list.
+- Only owners and admins see team controls; only owners can choose the owner role. Setting up a cloud studio no longer lists the owner twice.
+- The mail Worker and Windows app accept `studio.chakravisuals.com`.
+
 ## 4.0 RC 1 (release candidate)
 
 ### Team and security

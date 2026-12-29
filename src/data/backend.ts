@@ -1,4 +1,4 @@
-import type { CollectionName, Collections, ID, Snapshot, Workspace } from './types';
+import type { Role, CollectionName, Collections, ID, Snapshot, Workspace } from './types';
 import { COLLECTIONS } from './types';
 
 /** `before` is the record as this device last saw it; with it the cloud backend writes only the changed fields. */
@@ -9,6 +9,8 @@ export interface Backend {
   kind: 'local' | 'cloud';
   /** Cloud studios only: which studio this is. */
   workspaceId?: string;
+  /** Cloud only: this account's role, as the server has it. */
+  role?: Role;
   load(): Promise<Snapshot | null>;
   saveRecords(writes: RecordWrite[]): Promise<void>;
   saveWorkspace(ws: Workspace): Promise<void>;

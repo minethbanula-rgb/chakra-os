@@ -2,7 +2,7 @@
 
 Version 4.0 Alpha 1 (Developer: Mineth Banula). See [DEVELOPMENT.md](DEVELOPMENT.md) for the 4.0 plan and how to work on the code, [ARCHITECTURE.md](ARCHITECTURE.md) for how it fits together, [ENVIRONMENT_SETUP.md](ENVIRONMENT_SETUP.md) for Firebase and environment variables, and [RELEASE_CHECKLIST.md](RELEASE_CHECKLIST.md) before shipping.
 
-Live app: https://minethbanula-rgb.github.io/chakra-os/
+Live app: https://studio.chakravisuals.com/ (the older https://minethbanula-rgb.github.io/chakra-os/ forwards there)
 
 Studio management software for small creative studios, built to be used by any studio, not one in particular. **Today** tells each person what to do, **Projects** and **Tasks** hold the work (board, spreadsheet, calendar and timeline views), **Shelf time** shows how long each project has been sitting in its stage, **Clients** keeps relationships and a private progress portal, **Money** turns invoices into recorded income, and **Settings → Customize** makes it the studio's own.
 
@@ -96,12 +96,12 @@ Rules the code follows:
 Cloud mode uses Firebase on the free **Spark** plan: Firebase Auth (email + password and Google) and Cloud Firestore. Firebase never pauses idle projects. Without a Firebase config the app runs in local mode, saving to the browser only.
 
 1. **Create a project** at console.firebase.google.com (Analytics optional). Stay on Spark.
-2. **Authentication → Sign-in method:** enable **Email/Password** and **Google**. Under **Settings → Authorized domains**, add `minethbanula-rgb.github.io` (and any other domain you host on).
+2. **Authentication → Sign-in method:** enable **Email/Password** and **Google**. Under **Settings → Authorized domains**, add every address the app is opened from: `studio.chakravisuals.com` and `minethbanula-rgb.github.io`. A missing one breaks Google sign-in with `auth/unauthorized-domain`. In GitHub → Settings → Pages, wait for the domain's certificate and turn on **Enforce HTTPS**.
 3. **Firestore Database → Create database** in production mode, in a region near you (e.g. `asia-south1`).
 4. **Register a web app** (Project settings → Your apps → `</>`), then copy its config into `.env.production`:
    `VITE_FIREBASE_API_KEY`, `VITE_FIREBASE_AUTH_DOMAIN`, `VITE_FIREBASE_PROJECT_ID`, `VITE_FIREBASE_STORAGE_BUCKET`, `VITE_FIREBASE_MESSAGING_SENDER_ID`, `VITE_FIREBASE_APP_ID`. These are public by design; `firestore.rules` protects the data.
 5. **Publish the security rules** once: `npx firebase-tools login`, then `npm run deploy:rules -- --project <project-id>`. To have CI publish them on every merge to `main`, add the repo variable `FIREBASE_PROJECT_ID` and the secret `FIREBASE_SERVICE_ACCOUNT` (a service-account JSON key with the *Firebase Rules Admin* role).
-6. **First sign-in** asks you to create your studio; you become its owner. In **Settings → Team**, add people by email and role. They join by signing in with Google, or by creating an account with that email and confirming it from the email Firebase sends.
+6. **First sign-in** asks you to create your studio; you become its owner. In **Settings → Team**, add people by email and role, then send them the invitation from the window that opens (your own email app, a copied message, or sent directly once the mail Worker is set up; Firebase itself sends no invitations). They join by signing in with Google, or by creating an account with that email and confirming it from the email Firebase sends.
 
 Free-plan limits worth knowing: 50,000 reads and 20,000 writes a day, 1 GB stored. That's plenty for a small studio. Firebase's free plan sends only 5 sign-in-link emails a day, so the app uses passwords and Google instead of email links.
 

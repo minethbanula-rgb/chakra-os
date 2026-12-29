@@ -4,10 +4,11 @@ import { ArrowRight, FileUp, ImagePlus, Sparkles, Square } from 'lucide-react';
 import { AppMark } from '@/components/Brand';
 import { BUILD_APP_NAME } from '@/lib/prefs';
 import { readImageFile } from '@/components/SiteIcon';
-import { batch, createRecord, replaceSnapshot, setMe, updateWorkspace, useStore } from '@/data/store';
+import { batch, createRecord, replaceSnapshot, setMe, updateRecord, updateWorkspace, useStore } from '@/data/store';
 import { sampleSnapshot, templateDrafts } from '@/data/sample';
 import { importV1, isV1 } from '@/data/importV1';
 import { CURRENCIES } from '@/lib/money';
+import { signOutHere } from '@/lib/session';
 
 const V1_KEY = 'chakra-studio-os-v1';
 import { Button, Field, Input, Select, cx, toast } from '@/components/ui';
@@ -15,6 +16,7 @@ import { Button, Field, Input, Select, cx, toast } from '@/components/ui';
 /** First run: three questions, then pick how to start. */
 export function Onboarding() {
   const ws = useStore((s) => s.workspace);
+  const cloud = useStore((s) => s.backend?.kind === 'cloud');
   const [f, setF] = React.useState({ name: ws.name === 'My Studio' ? '' : ws.name, owner: ws.ownerName, currency: ws.currency, cycle: String(ws.cycleStartDay) });
   const [start, setStart] = React.useState<'empty' | 'sample' | 'import'>('empty');
   const fileRef = React.useRef<HTMLInputElement>(null);
@@ -29,8 +31,10 @@ export function Onboarding() {
     }
     batch('Set up studio', () => {
       updateWorkspace({ name: f.name.trim() || 'My Studio', ownerName: f.owner.trim(), currency: f.currency, cycleStartDay: Number(f.cycle), logo, onboarded: true });
-      const me = createRecord('members', { name: f.owner.trim() || 'Me', email: '', role: 'owner', title: 'Owner', avatar: null, status: 'Active' });
-      setMe(me.id);
+      // In the cloud the owner's record was made with the studio; adding another would list them twice.
+      const mine = useStore.getState().meId;
+      if (cloud && mine) { if (f.owner.trim()) updateRecord('members', mine, { name: f.owner.trim() }); }
+      else setMe(createRecord('members', { name: f.owner.trim() || 'Me', email: '', role: 'owner', title: 'Owner', avatar: null, status: 'Active' }).id);
       for (const t of templateDrafts()) createRecord('templates', t);
     });
   };
@@ -124,7 +128,9 @@ export function Onboarding() {
             <Button variant="primary" onClick={finish} disabled={start === 'empty' && !f.name.trim()}>{start === 'sample' ? 'Open sample studio' : 'Create my studio'}<ArrowRight size={16} /></Button>
           )}
         </div>
-        <p className="mt-4 text-center text-xs text-faint">Works offline and saves in this browser. Connect cloud sync later to work as a team.</p>
+        {cloud
+          ? <p className="mt-4 text-center"><Button size="sm" variant="ghost" onClick={signOutHere}>Sign out</Button></p>
+          : <p className="mt-4 text-center text-xs text-faint">Works offline and saves in this browser. Connect cloud sync later to work as a team.</p>}
       </div>
     </div>
   );

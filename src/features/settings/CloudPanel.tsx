@@ -5,6 +5,7 @@ import { LOCAL_KEY } from '@/data/backend';
 import { replaceSnapshot, useStore } from '@/data/store';
 import type { Snapshot } from '@/data/types';
 import { importV1, isV1 } from '@/data/importV1';
+import { signOutHere } from '@/lib/session';
 import { Badge, Button, Panel, toast, useConfirm } from '@/components/ui';
 
 export function CloudPanel() {
@@ -38,7 +39,7 @@ export function CloudPanel() {
                 })}><Upload size={14} />Import v1 data</Button>
               </div>
             )}
-            <Button size="sm" className="justify-self-start" onClick={async () => { const [{ signOut }, { auth }] = await Promise.all([import('firebase/auth'), import('@/data/cloud')]); await signOut(auth!); location.reload(); }}><LogOut size={14} />Sign out</Button>
+            <Button size="sm" className="justify-self-start" onClick={signOutHere}><LogOut size={14} />Sign out</Button>
           </>
         ) : (
           <>
